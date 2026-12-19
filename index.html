@@ -2300,7 +2300,7 @@ function showChoices(category){
   pieces.innerHTML=houseNames[part].map((name,i)=>{
     const image=part==="colour"?'<span class="swatch" style="background-color:'+houseColours[i]+'"></span>':
       houseArt({...design,[part]:i},part,"piece"+i);
-    return '<button type="button" data-choice="'+i+'" aria-pressed="'+(i===design[part])+'">'+image+name+'</button>';
+    return '<button type="button" data-choice="'+i+'" aria-pressed="'+(houseChosen&&i===design[part])+'">'+image+name+'</button>';
   }).join("");
 }
 function changePart(category,index){
