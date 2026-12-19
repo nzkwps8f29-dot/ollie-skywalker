@@ -109,8 +109,7 @@ button{width:100%;background:#7df9ff;color:#061019}
 }
 
 #vehicleBtn{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom) + 48px);z-index:31;width:auto;padding:9px 12px;border-radius:999px;background:linear-gradient(180deg,rgba(28,44,86,.96),rgba(8,14,32,.96));color:#fff;border:1px solid rgba(125,249,255,.6);box-shadow:0 6px 24px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.12);font-size:12px;pointer-events:auto}
-#vehicleBtn.active{background:linear-gradient(180deg,#7df9ff,#3b8dff);color:#061019}
-#vehicleHint{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 54px);transform:translateX(-50%);z-index:12;font-size:11px;font-weight:800;letter-spacing:.04em;color:#dffcff;text-shadow:0 2px 8px #000;opacity:.9;pointer-events:none}
+#vehicleHint{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 54px);transform:translateX(-50%);z-index:12;font-size:13px;font-weight:800;letter-spacing:.02em;color:#dffcff;text-shadow:0 2px 8px #000;pointer-events:none;white-space:nowrap}
 canvas{filter:saturate(1.08) contrast(1.04)}
 #ui:after{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 62%,transparent 42%,rgba(0,0,0,.18) 76%,rgba(0,0,0,.42) 100%),linear-gradient(180deg,rgba(255,255,255,.015),transparent 18%,transparent 82%,rgba(0,0,0,.22));mix-blend-mode:normal}
 
@@ -120,7 +119,40 @@ canvas{filter:saturate(1.08) contrast(1.04)}
   background:rgba(8,22,45,.92);color:#fff;border:1px solid rgba(125,249,255,.55);
   font-size:12px;pointer-events:auto;
 }
-.hide{display:none}
+.hide,[hidden]{display:none!important}
+#menu{box-sizing:border-box;max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 20px);overflow:auto;touch-action:pan-y}
+#vehicleBtn,#musicBtn,#fireBtn{touch-action:none;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+body.inShip #hint{display:none}
+body.inShip #musicBtn,body.inShip #vehicleBtn{
+  left:calc(env(safe-area-inset-left) + 14px);right:auto;min-height:42px;min-width:104px;
+  bottom:calc(env(safe-area-inset-bottom) + 16px)
+}
+body.inShip #vehicleBtn{bottom:calc(env(safe-area-inset-bottom) + 68px)}
+#fireBtn{
+  position:fixed;right:calc(env(safe-area-inset-right) + clamp(18px,4vw,38px));
+  bottom:calc(env(safe-area-inset-bottom) + clamp(22px,5vh,40px));z-index:32;
+  width:clamp(82px,21vmin,104px);aspect-ratio:1;padding:0;border-radius:50%;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  border:2px solid #ffe6a6;color:#2b1010;font-size:clamp(17px,4vmin,21px);
+  font-weight:900;letter-spacing:.06em;line-height:1;
+  background:radial-gradient(circle at 48% 20%,#fff2ac 0,#ffbe51 43%,#ff7837 80%);
+  box-shadow:inset 0 -5px 0 #b64226,inset 0 3px 0 #fff4ba,0 0 0 4px #241830,
+    0 0 0 6px #ffb357,0 0 30px #ff612f88,0 8px 18px #05051d99;
+  -webkit-tap-highlight-color:transparent
+}
+#fireBtn svg{width:34%;height:29%;pointer-events:none}
+#fireBtn.firing,#fireBtn:active{transform:translateY(2px) scale(.96);filter:brightness(1.16)}
+#fireBtn:focus-visible{outline:3px solid #fff;outline-offset:9px}
+@media(max-height:600px){
+  #menu{padding:14px 16px}
+  #menu h1{font-size:26px}
+  #menu p{margin:6px 0;font-size:14px}
+  #characterPicker{grid-template-columns:1fr 1fr;gap:6px}
+  .charBtn{font-size:14px;padding:8px;gap:4px}
+  .charBtn small{display:none}
+  #world,#play{padding:9px}
+  #vehicleHint{top:calc(env(safe-area-inset-top) + 46px);font-size:12px}
+}
 </style>
 </head>
 <body>
@@ -152,11 +184,17 @@ canvas{filter:saturate(1.08) contrast(1.04)}
     <div class="badge" id="worldLabel">Aurelia</div>
     <div class="badge">Score <span id="score">0</span> · ❤ <span id="lives">3</span></div>
   </div>
-  <div id="hint">Drag to move · swipe up to jump · swipe to attack · 🚀 ship mode</div>
+  <div id="hint">Drag to move · swipe up to jump · swipe to attack</div>
 </div>
 <button id="musicBtn">♫ Music: On</button>
-<button id="vehicleBtn">🚀 Enter Ship</button>
-<div id="vehicleHint">Fight on foot or enter the ship</div>
+<button id="vehicleBtn" hidden>🚀 Enter Ship</button>
+<button id="fireBtn" type="button" hidden aria-keyshortcuts="Space" aria-describedby="vehicleHint">
+  <svg aria-hidden="true" viewBox="0 0 36 28" fill="currentColor">
+    <path d="M18 0 25 11H20V25H16V11H11Z M6 9 12 18H8V28H4V18H0Z M30 9 36 18H32V28H28V18H24Z"/>
+  </svg>
+  FIRE
+</button>
+<div id="vehicleHint" hidden>Drag to aim · Tap or hold FIRE</div>
 
 <div id="menu" class="hide">
   <h1>Ollie Skywalker</h1>
@@ -193,6 +231,7 @@ canvas{filter:saturate(1.08) contrast(1.04)}
 const musicBtn=document.getElementById("musicBtn");
 const vehicleBtn=document.getElementById("vehicleBtn");
 const vehicleHint=document.getElementById("vehicleHint");
+const fireBtn=document.getElementById("fireBtn");
 let audioCtx=null,musicOn=true,musicStarted=false,musicTimer=null,musicStep=0;
 
 function ensureAudio(){
@@ -286,6 +325,8 @@ crawl.addEventListener("animationend",finishIntro);
 
 let W,H,dpr,run=false,score=0,lives=3,last=0,spawn=0;
 let vehicleMode=false,shipTilt=0,shipTargetTilt=0,boostPulse=0;
+let lasers=[],firePointer=null,spaceHeld=false,fireDelay=0;
+const fireInterval=.17;
 let enemies=[],stars=[],sparks=[]; let enemyCycle=0;
 let p={down:false,x:0,y:0,startY:0,jumpTriggered:false},hero={x:0,targetX:0,y:0,a:-1.0,ta:-1.0,jumpY:0,jumpV:0,grounded:true};
 
@@ -348,19 +389,72 @@ function segDist(ax,ay,bx,by,px,py){
 }
 
 function sword(){
-  if(vehicleMode){const bx=hero.x,by=hero.y-80+hero.jumpY,len=145,a=hero.a;return [bx,by,bx+Math.cos(a)*len,by+Math.sin(a)*len]}
   const bx=hero.x,by=hero.y-120+hero.jumpY,len=105;return [bx,by,bx+Math.cos(hero.a)*len,by+Math.sin(hero.a)*len]
 }
 
-function hit(e){
-  if(!p.down)return false;
-  const s=sword();
-  if(segDist(...s,e.x,e.y)<e.r+12){
-    score+=10;scoreEl.textContent=score;
-    for(let i=0;i<12;i++)sparks.push({x:e.x,y:e.y,vx:(Math.random()-.5)*220,vy:(Math.random()-.5)*220,t:.5});
-    return true;
+function shipScale(){return Math.min(1.15,Math.max(.78,W/390))}
+function enemyScale(e){return .72+Math.max(0,Math.min(1,e.y/H))*.48}
+
+function fireVolley(){
+  if(!run||!vehicleMode)return;
+  const scale=shipScale(),angle=shipTilt*.15;
+  // Use the ship's actual roll to start each bolt at its gun port.
+  for(const side of [-1,1]){
+    const u=side*34.5*scale,v=-4*scale;
+    const px=hero.x+u*Math.cos(angle)-v*Math.sin(angle);
+    const py=hero.y-70+hero.jumpY+u*Math.sin(angle)+v*Math.cos(angle);
+    lasers.push({x:px,y:py,lane:hero.x+side*14});
   }
-  return false;
+  fireDelay=fireInterval;
+  if(musicOn&&audioCtx){
+    const now=audioCtx.currentTime;
+    tone(990,now,.065,.035,"triangle");
+    tone(440,now+.028,.09,.028,"triangle");
+  }
+}
+
+function updateLasers(dt){
+  fireDelay=Math.max(0,fireDelay-dt);
+  if((firePointer!==null||spaceHeld)&&fireDelay===0)fireVolley();
+  const travel=Math.max(680,H*1.28)*dt;
+  lasers=lasers.filter(b=>{
+    const oldX=b.x,oldY=b.y;
+    b.y-=travel;
+    b.x+=(b.lane-b.x)*Math.min(1,travel/62);
+    // Sweep the entire distance travelled relative to the moving target.
+    for(const e of enemies){
+      if(e.destroyed||e.y+e.r<0)continue;
+      const distance=segDist(oldX+e.vx*dt,oldY+e.vy*dt,b.x,b.y,e.x,e.y);
+      if(distance<=e.r*enemyScale(e)+5){
+        e.destroyed=true;
+        return false;
+      }
+    }
+    return b.y>-32;
+  });
+}
+
+function drawLasers(){
+  if(!lasers.length)return;
+  x.save();
+  x.lineCap="round";
+  x.shadowColor="#20dfff";
+  for(const b of lasers){
+    x.beginPath();
+    x.moveTo(b.x,b.y);x.lineTo(b.x+(b.x-b.lane)*.35,b.y+25);
+    x.shadowBlur=15;x.strokeStyle="#26ddff";x.lineWidth=7;x.stroke();
+    x.shadowBlur=4;x.strokeStyle="#fff";x.lineWidth=3;x.stroke();
+  }
+  x.restore();
+}
+
+function hit(e){
+  if(vehicleMode){
+    if(!e.destroyed)return false;
+  }else if(!p.down||segDist(...sword(),e.x,e.y)>=e.r+12)return false;
+  score+=10;scoreEl.textContent=score;
+  for(let i=0;i<12;i++)sparks.push({x:e.x,y:e.y,vx:(Math.random()-.5)*220,vy:(Math.random()-.5)*220,t:.5});
+  return true;
 }
 
 function jump(){
@@ -384,7 +478,9 @@ function update(dt){
   }
   spawn-=dt;if(spawn<=0){spawnEnemy();spawn=Math.max(.35,.95-score/800)+Math.random()*.25}
   enemies.forEach(e=>{e.x+=e.vx*dt;e.y+=e.vy*dt;e.a+=e.spin*dt});
+  if(vehicleMode)updateLasers(dt);
   enemies=enemies.filter(e=>{
+    if(!run)return false;
     if(hit(e))return false;
     if(e.y>H+40){lives--;livesEl.textContent=lives;if(lives<=0)gameOver();return false}
     return true;
@@ -396,7 +492,7 @@ function update(dt){
 function drawEnemy(e){
   x.save();
   x.translate(e.x,e.y);
-  const depthScale=.72+Math.max(0,Math.min(1,e.y/H))*.48;
+  const depthScale=enemyScale(e);
   x.scale(depthScale,depthScale);
   x.rotate(e.a);
   x.lineWidth=2.5;
@@ -620,7 +716,7 @@ function drawChris(){
 
 
 function drawShip(){
-  const cx=hero.x,cy=hero.y-70+hero.jumpY,s=Math.min(1.15,Math.max(.78,W/390));
+  const cx=hero.x,cy=hero.y-70+hero.jumpY,s=shipScale();
   x.save();x.translate(cx,cy);x.rotate(shipTilt*.15);x.scale(s,s);
   x.save();x.translate(0,62);x.scale(1.15,.28);const sh=x.createRadialGradient(0,0,5,0,0,58);sh.addColorStop(0,"rgba(0,0,0,.42)");sh.addColorStop(1,"rgba(0,0,0,0)");x.fillStyle=sh;x.beginPath();x.arc(0,0,58,0,7);x.fill();x.restore();
   const eg=x.createRadialGradient(0,39,2,0,39,42);eg.addColorStop(0,"rgba(255,255,255,.95)");eg.addColorStop(.22,"rgba(125,249,255,.95)");eg.addColorStop(1,"rgba(70,120,255,0)");x.fillStyle=eg;x.beginPath();x.ellipse(0,44,24+boostPulse*5,38+boostPulse*9,0,0,7);x.fill();
@@ -628,6 +724,13 @@ function drawShip(){
   const hg=x.createLinearGradient(0,-70,0,62);hg.addColorStop(0,"#dfe8ff");hg.addColorStop(.28,"#5e78b8");hg.addColorStop(.66,"#253253");hg.addColorStop(1,"#10182c");x.fillStyle=hg;x.strokeStyle="#b7d7ff";x.lineWidth=2.5;x.beginPath();x.moveTo(0,-72);x.quadraticCurveTo(34,-43,42,-5);x.quadraticCurveTo(34,41,0,62);x.quadraticCurveTo(-34,41,-42,-5);x.quadraticCurveTo(-34,-43,0,-72);x.closePath();x.fill();x.stroke();
   const cg=x.createRadialGradient(-7,-34,3,0,-25,30);cg.addColorStop(0,"#dfffff");cg.addColorStop(.28,"#5fdcff");cg.addColorStop(1,"#102947");x.fillStyle=cg;x.strokeStyle="#7df9ff";x.lineWidth=2;x.beginPath();x.ellipse(0,-24,24,29,0,0,7);x.fill();x.stroke();
   x.shadowBlur=12;x.shadowColor="#7df9ff";x.fillStyle="#7df9ff";x.fillRect(-38,-4,7,23);x.fillRect(31,-4,7,23);x.shadowBlur=0;x.fillStyle="#fff";x.beginPath();x.arc(0,-59,4,0,7);x.fill();
+  if(fireDelay>fireInterval-.085){
+    x.globalAlpha=(fireDelay-fireInterval+.085)/.085;
+    x.shadowBlur=18;
+    for(const offset of [-34.5,34.5]){
+      x.beginPath();x.ellipse(offset,-6,7,13,0,0,Math.PI*2);x.fill();
+    }
+  }
   x.restore();
 }
 function drawCharacterInCockpit(){
@@ -663,6 +766,7 @@ function drawHero(){
 
 function draw(){
   bg();enemies.forEach(drawEnemy);
+  drawLasers();
   x.fillStyle=worlds[worldSel.value][4];sparks.forEach(s=>{x.globalAlpha=Math.max(0,s.t/.5);x.fillRect(s.x,s.y,3,3)});x.globalAlpha=1;
   drawHero();
 }
@@ -673,26 +777,84 @@ function loop(t){
 }
 
 
-function setVehicleMode(on){vehicleMode=!!on;vehicleBtn.classList.toggle("active",vehicleMode);vehicleBtn.textContent=vehicleMode?"🛬 Exit Ship":"🚀 Enter Ship";vehicleHint.textContent=vehicleMode?"Ship mode: drag to fly · swipe to fire":"Fight on foot or enter the ship";hero.jumpY=0;hero.jumpV=0;hero.grounded=true;draw()}
+function updateTrigger(){
+  const held=firePointer!==null||spaceHeld;
+  fireBtn.classList.toggle("firing",held);
+  if(held)fireVolley();
+}
+function releaseControls(){
+  firePointer=null;spaceHeld=false;
+  p.down=false;p.jumpTriggered=false;
+  fireBtn.classList.remove("firing");
+}
+function setVehicleMode(on){
+  releaseControls();
+  lasers=[];fireDelay=0;shipTilt=0;
+  vehicleMode=!!on;
+  document.body.classList.toggle("inShip",vehicleMode);
+  vehicleBtn.hidden=!run;
+  vehicleBtn.textContent=vehicleMode?"🛬 Exit Ship":"🚀 Enter Ship";
+  fireBtn.hidden=vehicleHint.hidden=!vehicleMode;
+  hero.jumpY=0;hero.jumpV=0;hero.grounded=true;
+}
 vehicleBtn.addEventListener("click",e=>{e.stopPropagation();if(!run)return;setVehicleMode(!vehicleMode)});
+
+// Capture just the firing finger, so the other hand can keep steering.
+fireBtn.addEventListener("pointerdown",e=>{
+  if(!run||!vehicleMode||e.button!==0||firePointer!==null)return;
+  e.preventDefault();
+  firePointer=e.pointerId;
+  fireBtn.setPointerCapture(e.pointerId);
+  updateTrigger();
+});
+function releaseFire(e){
+  if(e.pointerId!==firePointer)return;
+  firePointer=null;
+  fireBtn.classList.toggle("firing",spaceHeld);
+}
+for(const event of ["pointerup","pointercancel","lostpointercapture"]){
+  fireBtn.addEventListener(event,releaseFire);
+}
+fireBtn.addEventListener("contextmenu",e=>e.preventDefault());
+// Keyboard and assistive activations have no preceding pointerdown.
+fireBtn.addEventListener("click",e=>{if(e.detail===0&&!e.pointerType)fireVolley()});
+addEventListener("blur",releaseControls);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)releaseControls()});
 
 function start(){
   const names={skywalker:"Ollie Skywalker",wotsit:"Ollie the Giant Wotsit",dinosaur:"Ollie the Dinosaur",chris:"Chris Chui"};
   menu.querySelector("h1").textContent=names[selectedCharacter]||"Ollie Skywalker";
-  score=0;lives=3;spawn=0;enemyCycle=0;enemies=[];sparks=[];vehicleMode=false;vehicleBtn.classList.remove("active");vehicleBtn.textContent="🚀 Enter Ship";vehicleHint.textContent="Fight on foot or enter the ship";hero.jumpY=0;hero.jumpV=0;hero.grounded=true;scoreEl.textContent=0;livesEl.textContent=3;
+  score=0;lives=3;spawn=0;enemyCycle=0;enemies=[];sparks=[];
+  scoreEl.textContent=0;livesEl.textContent=3;
   worldLabel.textContent=worldSel.options[worldSel.selectedIndex].text;
-  menu.classList.add("hide");run=true;last=performance.now();requestAnimationFrame(loop);
+  menu.classList.add("hide");run=true;setVehicleMode(false);
+  last=performance.now();requestAnimationFrame(loop);
 }
 
 function gameOver(){
-  run=false;menu.classList.remove("hide");
+  run=false;setVehicleMode(false);menu.classList.remove("hide");
   menu.querySelector("h1").textContent="Game Over";
   menu.querySelector("p").textContent="Score: "+score+" — pick a world and play again.";
   document.getElementById("play").textContent="PLAY AGAIN";
 }
 
 document.getElementById("play").onclick=()=>{startMusic();start();};
-addEventListener("keydown",e=>{if(!run)return;if(e.key==="ArrowLeft")hero.targetX=Math.max(55,hero.targetX-55);if(e.key==="ArrowRight")hero.targetX=Math.min(W-55,hero.targetX+55);if(e.key===" "||e.key==="ArrowUp")jump()});
+addEventListener("keydown",e=>{
+  if(!run||e.altKey||e.metaKey||e.ctrlKey)return;
+  if(e.key==="ArrowLeft")hero.targetX=Math.max(55,hero.targetX-55);
+  if(e.key==="ArrowRight")hero.targetX=Math.min(W-55,hero.targetX+55);
+  if(e.key==="ArrowUp")jump();
+  if(e.code==="Space"||e.key===" "){
+    e.preventDefault();
+    if(!vehicleMode){jump();return}
+    if(!spaceHeld&&!e.repeat){spaceHeld=true;updateTrigger()}
+  }
+});
+addEventListener("keyup",e=>{
+  if(e.code!=="Space"&&e.key!==" ")return;
+  spaceHeld=false;
+  fireBtn.classList.toggle("firing",firePointer!==null);
+});
 worldSel.onchange=()=>{worldLabel.textContent=worldSel.options[worldSel.selectedIndex].text;draw()};
 document.querySelectorAll(".charBtn").forEach(btn=>{
   btn.addEventListener("click",()=>{
@@ -705,13 +867,15 @@ document.querySelectorAll(".charBtn").forEach(btn=>{
 });
 
 c.addEventListener("pointerdown",e=>{
+  if(!run||p.down)return;
+  p.pointerId=e.pointerId;
   p.down=true;p.x=e.clientX;p.y=e.clientY;p.startY=e.clientY;p.jumpTriggered=false;
   c.setPointerCapture?.(e.pointerId);
   hero.targetX=Math.max(55,Math.min(W-55,e.clientX));
   hero.ta=Math.atan2(e.clientY-(hero.y-95+hero.jumpY),e.clientX-hero.x);
 });
 c.addEventListener("pointermove",e=>{
-  if(!p.down)return;
+  if(!p.down||e.pointerId!==p.pointerId)return;
   p.x=e.clientX;p.y=e.clientY;
   hero.targetX=Math.max(55,Math.min(W-55,e.clientX));
   hero.ta=Math.atan2(e.clientY-(hero.y-95+hero.jumpY),e.clientX-hero.x);
@@ -720,8 +884,10 @@ c.addEventListener("pointermove",e=>{
     jump();
   }
 });
-c.addEventListener("pointerup",()=>{p.down=false;p.jumpTriggered=false});
-c.addEventListener("pointercancel",()=>{p.down=false;p.jumpTriggered=false});
+function endSteering(e){
+  if(e.pointerId===p.pointerId){p.down=false;p.jumpTriggered=false}
+}
+for(const event of ["pointerup","pointercancel","lostpointercapture"])c.addEventListener(event,endSteering);
 
 draw();
 </script>
