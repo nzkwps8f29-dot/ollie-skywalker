@@ -143,6 +143,29 @@ body.inShip #vehicleBtn{bottom:calc(env(safe-area-inset-bottom) + 68px)}
 #fireBtn svg{width:34%;height:29%;pointer-events:none}
 #fireBtn.firing,#fireBtn:active{transform:translateY(2px) scale(.96);filter:brightness(1.16)}
 #fireBtn:focus-visible{outline:3px solid #fff;outline-offset:9px}
+#top{align-items:center;gap:6px}
+#top .badge{white-space:nowrap}
+#levelBadge{
+  min-width:0;flex:0 1 142px;text-align:center;
+  font-size:clamp(11px,3vw,14px);font-weight:900;letter-spacing:.08em;
+  text-transform:uppercase;text-shadow:0 1px 4px #000
+}
+#levelBar{height:5px;border-radius:5px;background:#273752;overflow:hidden;margin-top:5px}
+#levelFill{width:0;height:100%;background:linear-gradient(90deg,#4ea4fd,#84fff1);transition:width .18s ease-out}
+#notice{
+  position:absolute;left:50%;top:max(calc(env(safe-area-inset-top) + 76px),17%);
+  transform:translateX(-50%);white-space:nowrap;border-radius:14px;
+  background:#081028e8;border:1px solid currentColor;color:#8cf7ff;padding:9px 18px;
+  font-size:clamp(18px,4vw,26px);font-weight:900;letter-spacing:.05em;
+  box-shadow:0 5px 22px #03051b80;z-index:1
+}
+#notice.gold,body.quad #vehicleHint{color:#ffe083}
+body.quad #fireBtn svg{display:none}
+body.quad #fireBtn:before{content:"×4";font-size:1.18em}
+@media(max-width:420px){
+  #top{padding-inline:8px}
+  #top .badge{font-size:13px;padding:8px}
+}
 @media(max-height:600px){
   #menu{padding:14px 16px}
   #menu h1{font-size:26px}
@@ -182,8 +205,15 @@ body.inShip #vehicleBtn{bottom:calc(env(safe-area-inset-bottom) + 68px)}
 <div id="ui">
   <div id="top">
     <div class="badge" id="worldLabel">Aurelia</div>
+    <div id="levelBadge" class="badge">
+      Level <span id="level">1</span>
+      <div id="levelBar" role="progressbar" aria-label="Points towards next level" aria-valuenow="0">
+        <div id="levelFill"></div>
+      </div>
+    </div>
     <div class="badge">Score <span id="score">0</span> · ❤ <span id="lives">3</span></div>
   </div>
+  <div id="notice" role="status" hidden></div>
   <div id="hint">Drag to move · swipe up to jump · swipe to attack</div>
 </div>
 <button id="musicBtn">♫ Music: On</button>
@@ -198,7 +228,7 @@ body.inShip #vehicleBtn{bottom:calc(env(safe-area-inset-bottom) + 68px)}
 
 <div id="menu" class="hide">
   <h1>Ollie Skywalker</h1>
-  <p>Choose your player, pick a world, then take on the galaxy.</p>
+  <p>Pick a player and a world. Every 100 points brings a harder level.</p>
   <div id="characterPicker">
     <button class="charBtn selected" type="button" data-character="skywalker">
       <span class="icon">⚔️</span>
@@ -307,6 +337,8 @@ chrisImg.src="data:image/webp;base64,UklGRmgtAQBXRUJQVlA4WAoAAAAQAAAABwIAtAIAQUx
 
 const c=document.getElementById("c"),x=c.getContext("2d");
 const scoreEl=document.getElementById("score"),livesEl=document.getElementById("lives");
+const levelEl=document.getElementById("level"),levelBar=document.getElementById("levelBar");
+const levelFill=document.getElementById("levelFill"),notice=document.getElementById("notice");
 const menu=document.getElementById("menu"),worldSel=document.getElementById("world"),worldLabel=document.getElementById("worldLabel");
 let selectedCharacter="skywalker";
 
@@ -327,6 +359,9 @@ let W,H,dpr,run=false,score=0,lives=3,last=0,spawn=0;
 let vehicleMode=false,shipTilt=0,shipTargetTilt=0,boostPulse=0;
 let lasers=[],firePointer=null,spaceHeld=false,fireDelay=0;
 const fireInterval=.17;
+const pointsPerLevel=100;
+let level=1,noticeTime=0;
+let santa=null,santaTimer=0,quadShot=false;
 let enemies=[],stars=[],sparks=[]; let enemyCycle=0;
 let p={down:false,x:0,y:0,startY:0,jumpTriggered:false},hero={x:0,targetX:0,y:0,a:-1.0,ta:-1.0,jumpY:0,jumpV:0,grounded:true};
 
@@ -364,6 +399,31 @@ function bg(){
   x.save();x.globalAlpha=.12;x.strokeStyle=wld[4];x.lineWidth=1;const horizon=H*.70;for(let i=-6;i<=6;i++){x.beginPath();x.moveTo(W*.5+i*18,horizon);x.lineTo(W*.5+i*W*.18,H);x.stroke()}for(let j=1;j<=5;j++){const yy=horizon+(H-horizon)*(j*j/25);x.beginPath();x.moveTo(0,yy);x.lineTo(W,yy);x.stroke()}x.restore();
 }
 
+function announce(message,gold=false){
+  notice.textContent=message;
+  notice.classList.toggle("gold",gold);
+  notice.hidden=false;
+  noticeTime=1.5;
+}
+
+function updateScore(){
+  const nextLevel=1+Math.floor(score/pointsPerLevel);
+  if(nextLevel>level)announce("LEVEL "+nextLevel);
+  level=nextLevel;
+  const progress=score%pointsPerLevel;
+  levelEl.textContent=level;
+  scoreEl.textContent=score;
+  levelFill.style.width=(progress/pointsPerLevel*100)+"%";
+  levelBar.setAttribute("aria-valuenow",progress);
+  levelBar.setAttribute("aria-valuetext",score+" of "+level*pointsPerLevel+" points");
+}
+
+function getDifficulty(){
+  // Gradually soften each increase so later levels stay playable.
+  const pressure=1-Math.pow(.90,level-1);
+  return {speed:1+1.4*pressure,interval:1-.6*pressure};
+}
+
 function spawnEnemy(){
   const types=['vader','stormtrooper','r2d2','tiefighter','deathstar'];
   const type=types[enemyCycle % types.length];
@@ -375,7 +435,7 @@ function spawnEnemy(){
     y:-60,
     r,
     type,
-    vy:92+Math.random()*50+score*.26,
+    vy:(92+Math.random()*50)*getDifficulty().speed,
     vx:(Math.random()-.5)*18,
     spin:(type==='tiefighter'||type==='deathstar')?(Math.random()*.35-.175):0,
     a:0
@@ -395,6 +455,49 @@ function sword(){
 function shipScale(){return Math.min(1.15,Math.max(.78,W/390))}
 function enemyScale(e){return .72+Math.max(0,Math.min(1,e.y/H))*.48}
 
+// The bonus has its own clock. Faster enemy waves never add more Santas.
+function spawnSanta(){
+  if(santa||quadShot)return;
+  santa={x:65+Math.random()*(W-130),y:-50,r:34,vx:0,vy:H/5.8,phase:0};
+}
+
+function collectSanta(){
+  const gift=santa;
+  santa=null;
+  quadShot=true;
+  document.body.classList.add("quad");
+  vehicleHint.textContent="4 shots · Tap or hold FIRE";
+  announce(vehicleMode?"4 SHOTS!":"4 SHOTS IN SHIP!",true);
+  for(let i=0;i<24;i++){
+    const angle=i*Math.PI/12,speed=85+Math.random()*125;
+    sparks.push({x:gift.x,y:gift.y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed-36,t:.5,gold:true});
+  }
+  if(musicOn&&audioCtx){
+    const now=audioCtx.currentTime;
+    [659,831,988,1318].forEach((freq,i)=>tone(freq,now+i*.075,.28,.065));
+  }
+}
+
+function updateSanta(dt){
+  if(quadShot)return;
+  if(!santa){
+    santaTimer-=dt;
+    if(santaTimer<=0)spawnSanta();
+    return;
+  }
+  const s=santa;
+  s.phase+=dt*2.5;
+  s.vx=Math.cos(s.phase)*27;
+  s.x=Math.max(48,Math.min(W-48,s.x+s.vx*dt));
+  s.y+=s.vy*dt;
+  if(s.y>H+54){
+    santa=null;
+    santaTimer=30+Math.random()*15;
+  }else if(!vehicleMode&&p.down&&segDist(...sword(),s.x,s.y)<s.r+12){
+    collectSanta();
+  }
+}
+
 function fireVolley(){
   if(!run||!vehicleMode)return;
   const scale=shipScale(),angle=shipTilt*.15;
@@ -404,6 +507,14 @@ function fireVolley(){
     const px=hero.x+u*Math.cos(angle)-v*Math.sin(angle);
     const py=hero.y-70+hero.jumpY+u*Math.sin(angle)+v*Math.cos(angle);
     lasers.push({x:px,y:py,lane:hero.x+side*14});
+    if(quadShot){
+      const wing=side*63*scale;
+      lasers.push({
+        x:hero.x+wing*Math.cos(angle)-9*scale*Math.sin(angle),
+        y:hero.y-70+hero.jumpY+wing*Math.sin(angle)+9*scale*Math.cos(angle),
+        lane:hero.x+side*56,gold:true
+      });
+    }
   }
   fireDelay=fireInterval;
   if(musicOn&&audioCtx){
@@ -422,6 +533,10 @@ function updateLasers(dt){
     b.y-=travel;
     b.x+=(b.lane-b.x)*Math.min(1,travel/62);
     // Sweep the entire distance travelled relative to the moving target.
+    if(santa&&santa.y>52&&segDist(oldX+santa.vx*dt,oldY+santa.vy*dt,b.x,b.y,santa.x,santa.y)<=santa.r+5){
+      collectSanta();
+      return false;
+    }
     for(const e of enemies){
       if(e.destroyed||e.y+e.r<0)continue;
       const distance=segDist(oldX+e.vx*dt,oldY+e.vy*dt,b.x,b.y,e.x,e.y);
@@ -438,11 +553,11 @@ function drawLasers(){
   if(!lasers.length)return;
   x.save();
   x.lineCap="round";
-  x.shadowColor="#20dfff";
   for(const b of lasers){
+    x.shadowColor=b.gold?"#ff9d24":"#20dfff";
     x.beginPath();
     x.moveTo(b.x,b.y);x.lineTo(b.x+(b.x-b.lane)*.35,b.y+25);
-    x.shadowBlur=15;x.strokeStyle="#26ddff";x.lineWidth=7;x.stroke();
+    x.shadowBlur=15;x.strokeStyle=b.gold?"#ffca47":"#26ddff";x.lineWidth=7;x.stroke();
     x.shadowBlur=4;x.strokeStyle="#fff";x.lineWidth=3;x.stroke();
   }
   x.restore();
@@ -452,7 +567,7 @@ function hit(e){
   if(vehicleMode){
     if(!e.destroyed)return false;
   }else if(!p.down||segDist(...sword(),e.x,e.y)>=e.r+12)return false;
-  score+=10;scoreEl.textContent=score;
+  score+=10;updateScore();
   for(let i=0;i<12;i++)sparks.push({x:e.x,y:e.y,vx:(Math.random()-.5)*220,vy:(Math.random()-.5)*220,t:.5});
   return true;
 }
@@ -476,8 +591,14 @@ function update(dt){
       hero.grounded=true;
     }
   }
-  spawn-=dt;if(spawn<=0){spawnEnemy();spawn=Math.max(.35,.95-score/800)+Math.random()*.25}
+  if(noticeTime>0 && (noticeTime-=dt)<=0)notice.hidden=true;
+  spawn-=dt;
+  if(spawn<=0){
+    spawnEnemy();
+    spawn=(.95+Math.random()*.25)*getDifficulty().interval;
+  }
   enemies.forEach(e=>{e.x+=e.vx*dt;e.y+=e.vy*dt;e.a+=e.spin*dt});
+  updateSanta(dt);
   if(vehicleMode)updateLasers(dt);
   enemies=enemies.filter(e=>{
     if(!run)return false;
@@ -487,6 +608,62 @@ function update(dt){
   });
   sparks.forEach(s=>{s.x+=s.vx*dt;s.y+=s.vy*dt;s.vy+=220*dt;s.t-=dt});
   sparks=sparks.filter(s=>s.t>0);
+}
+
+function drawSanta(s){
+  x.save();
+  x.translate(s.x,s.y);
+  const glow=x.createRadialGradient(0,0,20,0,0,53);
+  glow.addColorStop(0,"#ffb947aa");glow.addColorStop(1,"#ffb94700");
+  x.fillStyle=glow;x.fillRect(-54,-54,108,108);
+  function oval(cx,cy,rx,ry,colour,angle=0){
+    x.fillStyle=colour;x.beginPath();x.ellipse(cx,cy,rx,ry,angle,0,Math.PI*2);x.fill();
+  }
+  function pill(left,top,w,h,r,colour){
+    x.fillStyle=colour;x.beginPath();x.roundRect(left,top,w,h,r);x.fill();
+  }
+  const red="#ef3344",white="#fffaf0",dark="#241a32",gold="#ffda68";
+  x.save();x.rotate(.11*Math.sin(s.phase));
+  for(const side of [-1,1]){
+    const swing=Math.sin(s.phase*2)*side;
+    oval(10*side,27+swing*3,8,5,dark,side*.25);
+    oval(21*side,5+swing*2,6,12,red,side*.95);
+    oval(28*side,1+swing*3,4,6,white,side*.6);
+    oval(32*side,-3+swing*3,5,6,"#b81836");
+  }
+  oval(0,10,20,19,white);
+  oval(0,8,20,18,red);
+  pill(-20,13,40,6,3,dark);pill(-6,12,12,8,2,gold);pill(-3,14,6,4,1,dark);
+  // Curled beard, rosy cheeks and a tilted woolly hat.
+  oval(0,-6,20,18,white);
+  for(let i=-2;i<=2;i++)oval(i*6,7-i*i*1.75,6,6,white);
+  oval(0,-11,16,12,"#ffc499");
+  for(const side of [-1,1]){
+    oval(11*side,-7,4,2.8,"#ff907b");
+    oval(6*side,-11,1.9,2.6,dark);
+    oval(6*side-.5,-12,.7,.7,white);
+  }
+  oval(0,0,4,3,"#a2263e");
+  for(const side of [-1,1])oval(6*side,-3,8,3.8,white,side*.26);
+  oval(0,-6,4.3,3.2,"#f3866a");
+  x.fillStyle=red;x.beginPath();x.moveTo(-18,-20);
+  x.quadraticCurveTo(-10,-49,23,-28);x.lineTo(15,-27);x.lineTo(18,-18);x.fill();
+  pill(-20,-23,40,8,4,white);oval(23,-27,5,5,white);
+  x.restore();
+  for(let i=0;i<3;i++){
+    const a=s.phase*.65+i*Math.PI*2/3;
+    x.save();x.translate(42*Math.cos(a),36*Math.sin(a));
+    x.fillStyle="#fff3b0";x.beginPath();
+    for(let j=0;j<8;j++){
+      const r=j%2?1.7:5;
+      x.lineTo(r*Math.cos(j*Math.PI/4),r*Math.sin(j*Math.PI/4));
+    }
+    x.fill();x.restore();
+  }
+  pill(-33,36,66,19,9,gold);
+  x.fillStyle=dark;x.font="900 11px -apple-system,BlinkMacSystemFont,Arial";
+  x.textAlign="center";x.textBaseline="middle";x.fillText("4 SHOTS",0,46);
+  x.restore();
 }
 
 function drawEnemy(e){
@@ -724,9 +901,17 @@ function drawShip(){
   const hg=x.createLinearGradient(0,-70,0,62);hg.addColorStop(0,"#dfe8ff");hg.addColorStop(.28,"#5e78b8");hg.addColorStop(.66,"#253253");hg.addColorStop(1,"#10182c");x.fillStyle=hg;x.strokeStyle="#b7d7ff";x.lineWidth=2.5;x.beginPath();x.moveTo(0,-72);x.quadraticCurveTo(34,-43,42,-5);x.quadraticCurveTo(34,41,0,62);x.quadraticCurveTo(-34,41,-42,-5);x.quadraticCurveTo(-34,-43,0,-72);x.closePath();x.fill();x.stroke();
   const cg=x.createRadialGradient(-7,-34,3,0,-25,30);cg.addColorStop(0,"#dfffff");cg.addColorStop(.28,"#5fdcff");cg.addColorStop(1,"#102947");x.fillStyle=cg;x.strokeStyle="#7df9ff";x.lineWidth=2;x.beginPath();x.ellipse(0,-24,24,29,0,0,7);x.fill();x.stroke();
   x.shadowBlur=12;x.shadowColor="#7df9ff";x.fillStyle="#7df9ff";x.fillRect(-38,-4,7,23);x.fillRect(31,-4,7,23);x.shadowBlur=0;x.fillStyle="#fff";x.beginPath();x.arc(0,-59,4,0,7);x.fill();
+  if(quadShot){
+    x.shadowBlur=12;x.shadowColor="#ffab22";x.fillStyle="#ffe68b";
+    for(const offset of [-63,63])x.fillRect(offset-3.5,9,7,22);
+  }
   if(fireDelay>fireInterval-.085){
     x.globalAlpha=(fireDelay-fireInterval+.085)/.085;
-    x.shadowBlur=18;
+    x.shadowBlur=18;x.fillStyle="#fff";
+    if(quadShot)for(const offset of [-63,63]){
+      x.beginPath();x.ellipse(offset,7,7,13,0,0,Math.PI*2);x.fill();
+    }
+    x.shadowColor="#7df9ff";
     for(const offset of [-34.5,34.5]){
       x.beginPath();x.ellipse(offset,-6,7,13,0,0,Math.PI*2);x.fill();
     }
@@ -766,8 +951,13 @@ function drawHero(){
 
 function draw(){
   bg();enemies.forEach(drawEnemy);
+  if(santa)drawSanta(santa);
   drawLasers();
-  x.fillStyle=worlds[worldSel.value][4];sparks.forEach(s=>{x.globalAlpha=Math.max(0,s.t/.5);x.fillRect(s.x,s.y,3,3)});x.globalAlpha=1;
+  sparks.forEach(s=>{
+    x.fillStyle=s.gold?"#ffe888":worlds[worldSel.value][4];
+    x.globalAlpha=Math.max(0,s.t/.5);x.fillRect(s.x,s.y,s.gold?5:3,3);
+  });
+  x.globalAlpha=1;
   drawHero();
 }
 
@@ -825,7 +1015,11 @@ function start(){
   const names={skywalker:"Ollie Skywalker",wotsit:"Ollie the Giant Wotsit",dinosaur:"Ollie the Dinosaur",chris:"Chris Chui"};
   menu.querySelector("h1").textContent=names[selectedCharacter]||"Ollie Skywalker";
   score=0;lives=3;spawn=0;enemyCycle=0;enemies=[];sparks=[];
-  scoreEl.textContent=0;livesEl.textContent=3;
+  santa=null;santaTimer=10+Math.random()*15;quadShot=false;
+  document.body.classList.remove("quad");
+  vehicleHint.textContent="Drag to aim · Tap or hold FIRE";
+  level=1;updateScore();livesEl.textContent=3;
+  notice.hidden=true;noticeTime=0;
   worldLabel.textContent=worldSel.options[worldSel.selectedIndex].text;
   menu.classList.add("hide");run=true;setVehicleMode(false);
   last=performance.now();requestAnimationFrame(loop);
@@ -833,8 +1027,10 @@ function start(){
 
 function gameOver(){
   run=false;setVehicleMode(false);menu.classList.remove("hide");
+  santa=null;
+  notice.hidden=true;
   menu.querySelector("h1").textContent="Game Over";
-  menu.querySelector("p").textContent="Score: "+score+" — pick a world and play again.";
+  menu.querySelector("p").textContent="Level "+level+" · "+score+" points · Next level at "+level*pointsPerLevel;
   document.getElementById("play").textContent="PLAY AGAIN";
 }
 
