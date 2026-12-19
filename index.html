@@ -10,7 +10,7 @@ canvas{display:block;width:100%;height:100%}
 #ui{position:fixed;inset:0;pointer-events:none}
 #top{display:flex;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 10px) 12px 0}
 .badge{background:rgba(4,8,20,.72);border:1px solid rgba(255,255,255,.15);border-radius:14px;padding:8px 11px;font-weight:800;backdrop-filter:blur(8px)}
-#menu{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(88vw,380px);padding:22px;background:rgba(5,9,22,.9);border:1px solid rgba(255,255,255,.14);border-radius:22px;text-align:center;pointer-events:auto}
+#menu{box-shadow:0 28px 70px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,255,255,.05);position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(88vw,380px);padding:22px;background:rgba(5,9,22,.9);border:1px solid rgba(255,255,255,.14);border-radius:22px;text-align:center;pointer-events:auto}
 h1{font-size:38px;line-height:.95;margin:0 0 10px}
 p{color:#c5cbe0;line-height:1.4}
 button,select{font:inherit;font-weight:800;border:0;border-radius:14px;padding:13px 14px}
@@ -107,6 +107,13 @@ button{width:100%;background:#7df9ff;color:#061019}
   margin-top:2px;
   font-weight:600;
 }
+
+#vehicleBtn{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom) + 48px);z-index:31;width:auto;padding:9px 12px;border-radius:999px;background:linear-gradient(180deg,rgba(28,44,86,.96),rgba(8,14,32,.96));color:#fff;border:1px solid rgba(125,249,255,.6);box-shadow:0 6px 24px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.12);font-size:12px;pointer-events:auto}
+#vehicleBtn.active{background:linear-gradient(180deg,#7df9ff,#3b8dff);color:#061019}
+#vehicleHint{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 54px);transform:translateX(-50%);z-index:12;font-size:11px;font-weight:800;letter-spacing:.04em;color:#dffcff;text-shadow:0 2px 8px #000;opacity:.9;pointer-events:none}
+canvas{filter:saturate(1.08) contrast(1.04)}
+#ui:after{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 62%,transparent 42%,rgba(0,0,0,.18) 76%,rgba(0,0,0,.42) 100%),linear-gradient(180deg,rgba(255,255,255,.015),transparent 18%,transparent 82%,rgba(0,0,0,.22));mix-blend-mode:normal}
+
 #musicBtn{
   position:fixed;left:12px;bottom:calc(env(safe-area-inset-bottom) + 48px);
   z-index:30;width:auto;padding:8px 11px;border-radius:999px;
@@ -145,9 +152,11 @@ button{width:100%;background:#7df9ff;color:#061019}
     <div class="badge" id="worldLabel">Aurelia</div>
     <div class="badge">Score <span id="score">0</span> · ❤ <span id="lives">3</span></div>
   </div>
-  <div id="hint">Drag left/right to move · swipe up to jump · swipe toward enemies to swing</div>
+  <div id="hint">Drag to move · swipe up to jump · swipe to attack · 🚀 ship mode</div>
 </div>
 <button id="musicBtn">♫ Music: On</button>
+<button id="vehicleBtn">🚀 Enter Ship</button>
+<div id="vehicleHint">Fight on foot or enter the ship</div>
 
 <div id="menu" class="hide">
   <h1>Ollie Skywalker</h1>
@@ -182,6 +191,8 @@ button{width:100%;background:#7df9ff;color:#061019}
 <script>
 
 const musicBtn=document.getElementById("musicBtn");
+const vehicleBtn=document.getElementById("vehicleBtn");
+const vehicleHint=document.getElementById("vehicleHint");
 let audioCtx=null,musicOn=true,musicStarted=false,musicTimer=null,musicStep=0;
 
 function ensureAudio(){
@@ -274,6 +285,7 @@ introSkip.addEventListener("click",()=>{startMusic();finishIntro();});
 crawl.addEventListener("animationend",finishIntro);
 
 let W,H,dpr,run=false,score=0,lives=3,last=0,spawn=0;
+let vehicleMode=false,shipTilt=0,shipTargetTilt=0,boostPulse=0;
 let enemies=[],stars=[],sparks=[]; let enemyCycle=0;
 let p={down:false,x:0,y:0,startY:0,jumpTriggered:false},hero={x:0,targetX:0,y:0,a:-1.0,ta:-1.0,jumpY:0,jumpV:0,grounded:true};
 
@@ -288,17 +300,27 @@ function resize(){
   dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
   c.width=W*dpr;c.height=H*dpr;x.setTransform(dpr,0,0,dpr,0,0);
   hero.x=W*.5;hero.targetX=hero.x;hero.y=H*.88;
-  stars=Array.from({length:70},()=>[Math.random()*W,Math.random()*H*.65,Math.random()*1.5+.3,Math.random()*.7+.25]);
+  stars=Array.from({length:95},()=>[Math.random()*W,Math.random()*H*.72,Math.random()*2+.35,Math.random()*.9+.2,Math.random()*3]);
 }
 addEventListener("resize",resize);resize();
 
 function bg(){
-  const w=worlds[worldSel.value],g=x.createLinearGradient(0,0,0,H);
-  g.addColorStop(0,w[0]);g.addColorStop(.62,w[1]);g.addColorStop(.63,w[2]);g.addColorStop(1,w[3]);
-  x.fillStyle=g;x.fillRect(0,0,W,H);
-  stars.forEach(s=>{x.globalAlpha=s[3];x.fillStyle="#fff";x.beginPath();x.arc(s[0],s[1],s[2],0,7);x.fill()});
+  const wld=worlds[worldSel.value];
+  const grad=x.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0,wld[0]);grad.addColorStop(.52,wld[1]);grad.addColorStop(1,wld[3]);
+  x.fillStyle=grad;x.fillRect(0,0,W,H);
+  const glow=x.createRadialGradient(W*.5,H*.42,20,W*.5,H*.42,Math.max(W,H)*.72);
+  glow.addColorStop(0,"rgba(255,255,255,.08)");glow.addColorStop(.45,"rgba(125,180,255,.025)");glow.addColorStop(1,"rgba(0,0,0,.32)");
+  x.fillStyle=glow;x.fillRect(0,0,W,H);
+  const cameraShift=(hero.x-W*.5)*.045;
+  stars.forEach(s=>{const depth=(s[4]||0)+1;let sx=s[0]-cameraShift*depth;sx=((sx%W)+W)%W;const sy=s[1]+Math.sin((performance.now()/1700)+s[0])*.45*depth;x.globalAlpha=s[3];x.fillStyle="#fff";x.beginPath();x.arc(sx,sy,s[2]*(.55+depth*.18),0,7);x.fill()});
   x.globalAlpha=1;
-  x.fillStyle="rgba(0,0,0,.25)";x.beginPath();x.moveTo(0,H*.67);x.quadraticCurveTo(W*.25,H*.58,W*.48,H*.69);x.quadraticCurveTo(W*.72,H*.78,W,H*.65);x.lineTo(W,H);x.lineTo(0,H);x.fill();
+  const px=W*.78,py=H*.20,pr=Math.min(W,H)*.12;
+  const pg=x.createRadialGradient(px-pr*.35,py-pr*.38,pr*.08,px,py,pr);pg.addColorStop(0,"rgba(255,255,255,.34)");pg.addColorStop(.45,wld[2]+"cc");pg.addColorStop(1,"rgba(8,12,28,.9)");x.fillStyle=pg;x.beginPath();x.arc(px,py,pr,0,7);x.fill();x.strokeStyle="rgba(255,255,255,.16)";x.lineWidth=1.5;x.stroke();
+  const hz=x.createLinearGradient(0,H*.45,0,H*.82);hz.addColorStop(0,"rgba(255,255,255,0)");hz.addColorStop(.65,"rgba(255,255,255,.035)");hz.addColorStop(1,"rgba(0,0,0,.2)");x.fillStyle=hz;x.fillRect(0,H*.44,W,H*.4);
+  x.fillStyle="rgba(0,0,0,.18)";x.beginPath();x.moveTo(0,H*.66);x.quadraticCurveTo(W*.23,H*.57,W*.48,H*.69);x.quadraticCurveTo(W*.72,H*.78,W,H*.64);x.lineTo(W,H);x.lineTo(0,H);x.fill();
+  x.fillStyle="rgba(0,0,0,.28)";x.beginPath();x.moveTo(0,H*.79);x.quadraticCurveTo(W*.27,H*.73,W*.52,H*.83);x.quadraticCurveTo(W*.78,H*.9,W,H*.77);x.lineTo(W,H);x.lineTo(0,H);x.fill();
+  x.save();x.globalAlpha=.12;x.strokeStyle=wld[4];x.lineWidth=1;const horizon=H*.70;for(let i=-6;i<=6;i++){x.beginPath();x.moveTo(W*.5+i*18,horizon);x.lineTo(W*.5+i*W*.18,H);x.stroke()}for(let j=1;j<=5;j++){const yy=horizon+(H-horizon)*(j*j/25);x.beginPath();x.moveTo(0,yy);x.lineTo(W,yy);x.stroke()}x.restore();
 }
 
 function spawnEnemy(){
@@ -326,9 +348,8 @@ function segDist(ax,ay,bx,by,px,py){
 }
 
 function sword(){
-  const L=Math.min(185,H*.23),a=hero.a;
-  const x1=hero.x+Math.cos(a)*22,y1=hero.y-95+hero.jumpY+Math.sin(a)*22;
-  return [x1,y1,x1+Math.cos(a)*L,y1+Math.sin(a)*L];
+  if(vehicleMode){const bx=hero.x,by=hero.y-80+hero.jumpY,len=145,a=hero.a;return [bx,by,bx+Math.cos(a)*len,by+Math.sin(a)*len]}
+  const bx=hero.x,by=hero.y-120+hero.jumpY,len=105;return [bx,by,bx+Math.cos(hero.a)*len,by+Math.sin(hero.a)*len]
 }
 
 function hit(e){
@@ -349,7 +370,8 @@ function jump(){
 }
 
 function update(dt){
-  hero.x+=(hero.targetX-hero.x)*Math.min(1,dt*9);
+  hero.x+=(hero.targetX-hero.x)*Math.min(1,dt*(vehicleMode?12:9));
+  shipTargetTilt=(hero.targetX-hero.x)/Math.max(70,W*.18);shipTilt+=(shipTargetTilt-shipTilt)*Math.min(1,dt*7);boostPulse=(Math.sin(performance.now()/95)+1)*.5;
   hero.a+=(hero.ta-hero.a)*Math.min(1,dt*14);
   if(!hero.grounded){
     hero.jumpV+=1450*dt;
@@ -374,6 +396,8 @@ function update(dt){
 function drawEnemy(e){
   x.save();
   x.translate(e.x,e.y);
+  const depthScale=.72+Math.max(0,Math.min(1,e.y/H))*.48;
+  x.scale(depthScale,depthScale);
   x.rotate(e.a);
   x.lineWidth=2.5;
   x.lineJoin='round';
@@ -594,7 +618,28 @@ function drawChris(){
   }
 }
 
+
+function drawShip(){
+  const cx=hero.x,cy=hero.y-70+hero.jumpY,s=Math.min(1.15,Math.max(.78,W/390));
+  x.save();x.translate(cx,cy);x.rotate(shipTilt*.15);x.scale(s,s);
+  x.save();x.translate(0,62);x.scale(1.15,.28);const sh=x.createRadialGradient(0,0,5,0,0,58);sh.addColorStop(0,"rgba(0,0,0,.42)");sh.addColorStop(1,"rgba(0,0,0,0)");x.fillStyle=sh;x.beginPath();x.arc(0,0,58,0,7);x.fill();x.restore();
+  const eg=x.createRadialGradient(0,39,2,0,39,42);eg.addColorStop(0,"rgba(255,255,255,.95)");eg.addColorStop(.22,"rgba(125,249,255,.95)");eg.addColorStop(1,"rgba(70,120,255,0)");x.fillStyle=eg;x.beginPath();x.ellipse(0,44,24+boostPulse*5,38+boostPulse*9,0,0,7);x.fill();
+  const wg=x.createLinearGradient(-70,0,70,0);wg.addColorStop(0,"#24314f");wg.addColorStop(.5,"#7c91c7");wg.addColorStop(1,"#24314f");x.fillStyle=wg;x.strokeStyle="#a9c1ff";x.lineWidth=2;x.beginPath();x.moveTo(-92,22);x.lineTo(-36,-8);x.lineTo(-24,39);x.lineTo(-73,52);x.closePath();x.moveTo(92,22);x.lineTo(36,-8);x.lineTo(24,39);x.lineTo(73,52);x.closePath();x.fill();x.stroke();
+  const hg=x.createLinearGradient(0,-70,0,62);hg.addColorStop(0,"#dfe8ff");hg.addColorStop(.28,"#5e78b8");hg.addColorStop(.66,"#253253");hg.addColorStop(1,"#10182c");x.fillStyle=hg;x.strokeStyle="#b7d7ff";x.lineWidth=2.5;x.beginPath();x.moveTo(0,-72);x.quadraticCurveTo(34,-43,42,-5);x.quadraticCurveTo(34,41,0,62);x.quadraticCurveTo(-34,41,-42,-5);x.quadraticCurveTo(-34,-43,0,-72);x.closePath();x.fill();x.stroke();
+  const cg=x.createRadialGradient(-7,-34,3,0,-25,30);cg.addColorStop(0,"#dfffff");cg.addColorStop(.28,"#5fdcff");cg.addColorStop(1,"#102947");x.fillStyle=cg;x.strokeStyle="#7df9ff";x.lineWidth=2;x.beginPath();x.ellipse(0,-24,24,29,0,0,7);x.fill();x.stroke();
+  x.shadowBlur=12;x.shadowColor="#7df9ff";x.fillStyle="#7df9ff";x.fillRect(-38,-4,7,23);x.fillRect(31,-4,7,23);x.shadowBlur=0;x.fillStyle="#fff";x.beginPath();x.arc(0,-59,4,0,7);x.fill();
+  x.restore();
+}
+function drawCharacterInCockpit(){
+  const cx=hero.x,cy=hero.y-94+hero.jumpY;x.save();x.globalAlpha=.72;
+  if(selectedCharacter==="skywalker"&&heroImg.complete)x.drawImage(heroImg,cx-20,cy-26,40,53);
+  else if(selectedCharacter==="chris"&&typeof chrisImg!=="undefined"&&chrisImg.complete)x.drawImage(chrisImg,cx-20,cy-26,40,53);
+  else{x.fillStyle=selectedCharacter==="wotsit"?"#ff8a20":"#59c95f";x.beginPath();x.arc(cx,cy-2,12,0,7);x.fill()}
+  x.restore();
+}
+
 function drawHero(){
+  if(vehicleMode){drawShip();drawCharacterInCockpit();return;}
   const type=selectedCharacter;
   if(type==="wotsit") drawWotsit();
   else if(type==="dinosaur") drawDinosaur();
@@ -627,10 +672,14 @@ function loop(t){
   const dt=Math.min(.032,(t-last)/1000||.016);last=t;update(dt);draw();if(run)requestAnimationFrame(loop);
 }
 
+
+function setVehicleMode(on){vehicleMode=!!on;vehicleBtn.classList.toggle("active",vehicleMode);vehicleBtn.textContent=vehicleMode?"🛬 Exit Ship":"🚀 Enter Ship";vehicleHint.textContent=vehicleMode?"Ship mode: drag to fly · swipe to fire":"Fight on foot or enter the ship";hero.jumpY=0;hero.jumpV=0;hero.grounded=true;draw()}
+vehicleBtn.addEventListener("click",e=>{e.stopPropagation();if(!run)return;setVehicleMode(!vehicleMode)});
+
 function start(){
   const names={skywalker:"Ollie Skywalker",wotsit:"Ollie the Giant Wotsit",dinosaur:"Ollie the Dinosaur",chris:"Chris Chui"};
   menu.querySelector("h1").textContent=names[selectedCharacter]||"Ollie Skywalker";
-  score=0;lives=3;spawn=0;enemyCycle=0;enemies=[];sparks=[];hero.jumpY=0;hero.jumpV=0;hero.grounded=true;scoreEl.textContent=0;livesEl.textContent=3;
+  score=0;lives=3;spawn=0;enemyCycle=0;enemies=[];sparks=[];vehicleMode=false;vehicleBtn.classList.remove("active");vehicleBtn.textContent="🚀 Enter Ship";vehicleHint.textContent="Fight on foot or enter the ship";hero.jumpY=0;hero.jumpV=0;hero.grounded=true;scoreEl.textContent=0;livesEl.textContent=3;
   worldLabel.textContent=worldSel.options[worldSel.selectedIndex].text;
   menu.classList.add("hide");run=true;last=performance.now();requestAnimationFrame(loop);
 }
