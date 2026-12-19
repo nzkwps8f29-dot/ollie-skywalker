@@ -330,6 +330,20 @@ body.inShip #vehicleBtn{bottom:calc(env(safe-area-inset-bottom) + 68px)}
 #fireBtn:focus-visible{outline:3px solid #fff;outline-offset:9px}
 #top{align-items:center;gap:6px}
 #top .badge{white-space:nowrap}
+#scoreBadge{text-align:center}
+#shipPower{
+  display:flex;align-items:center;justify-content:center;gap:4px;margin-top:4px;
+  color:#62ffd0;font-size:10px;line-height:1;font-weight:900;letter-spacing:.05em
+}
+#shipPower[aria-valuenow="2"]{color:#ffd36b}
+#shipPower[aria-valuenow="1"]{color:#ff907d}
+#shipPower i{
+  width:clamp(12px,3.6vw,18px);height:9px;background:currentColor;border-radius:2px;
+  box-shadow:0 0 7px currentColor;transform:skew(-12deg)
+}
+#shipPower[aria-valuenow="2"] i:last-child,
+#shipPower[aria-valuenow="1"] i:not(:first-of-type){background:#36415d;box-shadow:none}
+body.shipLost #hint{display:none}
 #worldLabel{color:var(--accent);text-shadow:0 1px 4px #02051b}
 #hint{white-space:nowrap;font-size:clamp(10px,2.85vw,12px)}
 #vehicleHint{text-shadow:0 1px 4px #000,0 1px 8px #020715}
@@ -546,7 +560,12 @@ body.impact #hint,body.impact #musicBtn{display:none}
         <div id="levelFill"></div>
       </div>
     </div>
-    <div class="badge">Score <span id="score">0</span></div>
+    <div class="badge" id="scoreBadge">
+      Score <span id="score">0</span>
+      <div id="shipPower" role="meter" aria-label="Ship power" aria-valuemin="0" aria-valuemax="3" aria-valuenow="3" hidden>
+        SHIP <i></i><i></i><i></i>
+      </div>
+    </div>
   </div>
   <div id="notice" role="status" hidden></div>
   <div id="hint">Drag to swing your sword and protect the house</div>
@@ -754,6 +773,7 @@ body.impact #hint,body.impact #musicBtn{display:none}
 
 const musicBtn=document.getElementById("musicBtn");
 const vehicleBtn=document.getElementById("vehicleBtn");
+const powerMeter=document.getElementById("shipPower");
 const vehicleHint=document.getElementById("vehicleHint");
 const fireBtn=document.getElementById("fireBtn");
 let audioCtx=null,musicOn=true,musicStarted=false,musicTimer=null,musicStep=0;
@@ -872,6 +892,8 @@ crawl.addEventListener("animationend",finishIntro);
 
 let W,H,dpr,run=false,score=0,last=0,spawn=0;
 let vehicleMode=false,shipTilt=0,shipTargetTilt=0,boostPulse=0;
+const fullPower=3,shipBlastDuration=.78;
+let shipPower=fullPower,shipBlast=null,shipHitTime=0;
 let lasers=[],firePointer=null,spaceHeld=false,fireDelay=0;
 const fireInterval=.17;
 const pointsPerLevel=100;
@@ -1236,6 +1258,57 @@ function sword(){
 function shipScale(){return Math.min(1.12,H/430,Math.max(.74,W/410))}
 function enemyScale(e){return .72+Math.max(0,Math.min(1,e.y/H))*.48}
 
+// Test the painted hull and wings in local coordinates, without the engine glow.
+const halfHull=[[0,-72],[23,-47],[36,-23],[42,-5],[35,18],[21,44],[0,62]];
+const wing=[[36,-8],[92,22],[73,52],[24,39]];
+function touchesPanel(panel,u,v,r){
+  let inside=true;
+  for(let i=0;i<panel.length;i++){
+    const [ax,ay]=panel[i],[bx,by]=panel[(i+1)%panel.length];
+    if(segDist(ax,ay,bx,by,u,v)<=r)return true;
+    if((bx-ax)*(v-ay)<(by-ay)*(u-ax))inside=false;
+  }
+  return inside;
+}
+function strikesShip(e){
+  const dx=e.x-hero.x,dy=e.y-(hero.y-70+hero.jumpY);
+  const s=shipScale(),r=e.r*enemyScale(e)*.88;
+  if(Math.abs(dx)>106*s+r||Math.abs(dy)>105*s+r)return false;
+  const angle=shipTilt*.15,cos=Math.cos(angle),sin=Math.sin(angle);
+  const u=Math.abs(dx*cos+dy*sin)/s,v=(dy*cos-dx*sin)/s;
+  if(v>62)return false;
+  return touchesPanel(halfHull,u,v,r/s)||touchesPanel(wing,u,v,r/s);
+}
+function updateShipMeter(){
+  powerMeter.hidden=!vehicleMode;
+  powerMeter.setAttribute("aria-valuenow",shipPower);
+  powerMeter.setAttribute("aria-valuetext",shipPower+" of "+fullPower+" power bars");
+}
+function damageShip(e){
+  shipPower--;
+  if(shipPower>0){
+    updateShipMeter();
+    shipHitTime=.32;
+    announce(shipPower===1?"1 HIT LEFT!":"SHIP HIT · 2 LEFT",true);
+    for(let i=0;i<15;i++){
+      const a=i*Math.PI*2/15,speed=70+Math.random()*120;
+      sparks.push({x:e.x,y:e.y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,t:.32,gold:true});
+    }
+    if(musicOn&&audioCtx){
+      tone(196,audioCtx.currentTime,.12,.06,"triangle");
+      tone(110,audioCtx.currentTime+.08,.19,.06,"triangle");
+    }
+    return;
+  }
+  // A ship loss pauses the action briefly. The house and the current run survive.
+  shipBlast=makeBlast("#75cbff");
+  shipBlast.x=hero.x;shipBlast.y=hero.y-70+hero.jumpY;
+  boostTime=0;notice.hidden=true;noticeTime=0;
+  document.body.classList.add("shipLost");
+  setVehicleMode(false);
+  hero.targetX=hero.x;
+}
+
 function spawnSanta(){
   if(santaTimer===null)return;
   santaTimer=null; // A hit and a miss both use up the level's only drop.
@@ -1255,9 +1328,11 @@ function showBoost(){
 function collectSanta(){
   const gift=santa;
   santa=null;
-  boostTime=boostDuration;
-  showBoost();
-  announce(vehicleMode?"4 SHOTS!":"4 SHOTS IN SHIP!",true);
+  if(shipPower>0){
+    boostTime=boostDuration;
+    showBoost();
+    announce(vehicleMode?"4 SHOTS!":"4 SHOTS IN SHIP!",true);
+  }
   for(let i=0;i<24;i++){
     const angle=i*Math.PI/12,speed=85+Math.random()*125;
     sparks.push({x:gift.x,y:gift.y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed-36,t:.5,gold:true});
@@ -1361,9 +1436,7 @@ function drawLasers(){
 }
 
 function hit(e){
-  if(vehicleMode){
-    if(!e.destroyed)return false;
-  }else if(!p.down||segDist(...sword(),e.x,e.y)>=e.r+12)return false;
+  if(!e.destroyed&&(vehicleMode||!p.down||segDist(...sword(),e.x,e.y)>=e.r+12))return false;
   score+=10;updateScore();
   for(let i=0;i<12;i++)sparks.push({x:e.x,y:e.y,vx:(Math.random()-.5)*220,vy:(Math.random()-.5)*220,t:.5});
   return true;
@@ -1376,6 +1449,16 @@ function jump(){
 }
 
 function update(dt){
+  if(shipBlast){
+    shipBlast.time+=dt;
+    if(shipBlast.time>=shipBlastDuration){
+      shipBlast=null;
+      document.body.classList.remove("shipLost");
+      announce("BACK ON FOOT!");
+    }
+    return;
+  }
+  shipHitTime=Math.max(0,shipHitTime-dt);
   hero.x+=(hero.targetX-hero.x)*Math.min(1,dt*(vehicleMode?12:9));
   shipTargetTilt=(hero.targetX-hero.x)/Math.max(70,W*.18);shipTilt+=(shipTargetTilt-shipTilt)*Math.min(1,dt*7);boostPulse=(Math.sin(performance.now()/95)+1)*.5;
   hero.a+=(hero.ta-hero.a)*Math.min(1,dt*14);
@@ -1399,7 +1482,10 @@ function update(dt){
   if(vehicleMode)updateLasers(dt);
   enemies=enemies.filter(e=>{
     if(!run)return false;
+    // Lasers get first chance. A collision consumes the attacker exactly once.
     if(hit(e))return false;
+    if(shipBlast)return true;
+    if(vehicleMode&&strikesShip(e)){damageShip(e);return false}
     if(strikesHouse(e)){destroyHouse();return false}
     return e.y-e.r*1.3<=H;
   });
@@ -1457,9 +1543,11 @@ function drawSanta(s){
     }
     x.fill();x.restore();
   }
-  pill(-43,36,86,19,9,gold);
-  x.fillStyle=dark;x.font="900 11px -apple-system,BlinkMacSystemFont,Arial";
-  x.textAlign="center";x.textBaseline="middle";x.fillText("4 SHOTS · "+boostDuration+"s",0,46);
+  if(shipPower>0){
+    pill(-43,36,86,19,9,gold);
+    x.fillStyle=dark;x.font="900 11px -apple-system,BlinkMacSystemFont,Arial";
+    x.textAlign="center";x.textBaseline="middle";x.fillText("4 SHOTS · "+boostDuration+"s",0,46);
+  }
   x.restore();
 }
 
@@ -1705,11 +1793,28 @@ function drawShip(){
   const cx=hero.x,cy=hero.y-70+hero.jumpY,s=shipScale();
   x.save();x.translate(cx,cy);x.rotate(shipTilt*.15);x.scale(s,s);
   x.save();x.translate(0,62);x.scale(1.15,.28);const sh=x.createRadialGradient(0,0,5,0,0,58);sh.addColorStop(0,"rgba(0,0,0,.42)");sh.addColorStop(1,"rgba(0,0,0,0)");x.fillStyle=sh;x.beginPath();x.arc(0,0,58,0,7);x.fill();x.restore();
-  const eg=x.createRadialGradient(0,39,2,0,39,42);eg.addColorStop(0,"rgba(255,255,255,.95)");eg.addColorStop(.22,"rgba(125,249,255,.95)");eg.addColorStop(1,"rgba(70,120,255,0)");x.fillStyle=eg;x.beginPath();x.ellipse(0,44,24+boostPulse*5,38+boostPulse*9,0,0,7);x.fill();
+  const thrust=shipPower/fullPower;
+  const eg=x.createRadialGradient(0,52,2,0,52,18+22*thrust);
+  eg.addColorStop(0,"#ffffff");eg.addColorStop(.25,shipPower===1?"#ff775a":shipPower===2?"#ffd16a":"#7df9ff");
+  eg.addColorStop(1,"#4678ff00");x.fillStyle=eg;
+  x.beginPath();x.ellipse(0,52,17+9*thrust,18+(19+boostPulse*8)*thrust,0,0,7);x.fill();
   const wg=x.createLinearGradient(-70,0,70,0);wg.addColorStop(0,"#24314f");wg.addColorStop(.5,"#7c91c7");wg.addColorStop(1,"#24314f");x.fillStyle=wg;x.strokeStyle="#a9c1ff";x.lineWidth=2;x.beginPath();x.moveTo(-92,22);x.lineTo(-36,-8);x.lineTo(-24,39);x.lineTo(-73,52);x.closePath();x.moveTo(92,22);x.lineTo(36,-8);x.lineTo(24,39);x.lineTo(73,52);x.closePath();x.fill();x.stroke();
   const hg=x.createLinearGradient(0,-70,0,62);hg.addColorStop(0,"#dfe8ff");hg.addColorStop(.28,"#5e78b8");hg.addColorStop(.66,"#253253");hg.addColorStop(1,"#10182c");x.fillStyle=hg;x.strokeStyle="#b7d7ff";x.lineWidth=2.5;x.beginPath();x.moveTo(0,-72);x.quadraticCurveTo(34,-43,42,-5);x.quadraticCurveTo(34,41,0,62);x.quadraticCurveTo(-34,41,-42,-5);x.quadraticCurveTo(-34,-43,0,-72);x.closePath();x.fill();x.stroke();
   const cg=x.createRadialGradient(-7,-34,3,0,-25,30);cg.addColorStop(0,"#dfffff");cg.addColorStop(.28,"#5fdcff");cg.addColorStop(1,"#102947");x.fillStyle=cg;x.strokeStyle="#7df9ff";x.lineWidth=2;x.beginPath();x.ellipse(0,-24,24,29,0,0,7);x.fill();x.stroke();
   x.shadowBlur=12;x.shadowColor="#7df9ff";x.fillStyle="#7df9ff";x.fillRect(-38,-4,7,23);x.fillRect(31,-4,7,23);x.shadowBlur=0;x.fillStyle="#fff";x.beginPath();x.arc(0,-59,4,0,7);x.fill();
+  if(shipPower<fullPower){
+    x.save();
+    x.strokeStyle=shipPower===1?"#ff775a":"#ffcf65";
+    x.lineWidth=3;x.shadowBlur=5;x.shadowColor=x.strokeStyle;
+    x.beginPath();x.moveTo(-76,23);x.lineTo(-58,21);x.lineTo(-63,32);x.lineTo(-47,31);
+    if(shipPower===1){x.moveTo(82,24);x.lineTo(64,30);x.lineTo(55,18);x.lineTo(48,26)}
+    x.stroke();x.restore();
+  }
+  if(shipHitTime>0){
+    x.save();x.globalAlpha=shipHitTime/.32;
+    x.strokeStyle="#ffc15d";x.lineWidth=4;
+    x.beginPath();x.ellipse(0,0,102,81,0,0,2*Math.PI);x.stroke();x.restore();
+  }
   if(boostTime>0){
     x.shadowBlur=12;x.shadowColor="#ffab22";x.fillStyle="#ffe68b";
     for(const offset of [-63,63])x.fillRect(offset-3.5,9,7,22);
@@ -1780,7 +1885,8 @@ function draw(){
     x.globalAlpha=Math.max(0,s.t/.5);x.fillRect(s.x,s.y,s.gold?5:3,3);
   });
   x.globalAlpha=1;
-  drawHero();
+  if(shipBlast)drawBurst(shipBlast,shipBlast.x,shipBlast.y,118*shipScale(),shipBlastDuration);
+  else drawHero();
 }
 
 function loop(t){
@@ -1805,11 +1911,13 @@ function releaseControls(){
   fireBtn.classList.remove("firing");
 }
 function setVehicleMode(on){
+  if(on&&(!run||shipPower===0))return;
   releaseControls();
-  lasers=[];fireDelay=0;shipTilt=0;
+  lasers=[];fireDelay=0;shipTilt=0;shipHitTime=0;
   vehicleMode=!!on;
   document.body.classList.toggle("inShip",vehicleMode);
-  vehicleBtn.hidden=!run;
+  vehicleBtn.hidden=!run||shipPower===0;
+  updateShipMeter();
   vehicleBtn.textContent=vehicleMode?"🛬 Exit Ship":"🚀 Enter Ship";
   fireBtn.hidden=!vehicleMode;
   showBoost();
@@ -1848,6 +1956,8 @@ function start(){
   hero.x=hero.targetX=W*.5;
   hero.a=hero.ta=-1;
   score=0;spawn=.35;enemyCycle=0;enemies=[];sparks=[];
+  shipPower=fullPower;shipBlast=null;
+  document.body.classList.remove("shipLost");
   boostTime=0;
   level=0;updateScore();
   notice.hidden=true;noticeTime=0;
@@ -1860,6 +1970,8 @@ function start(){
 
 function gameOver(){
   explosion=null;
+  shipBlast=null;
+  document.body.classList.remove("shipLost");
   document.body.classList.remove("impact");
   if(score>bestScore){
     bestScore=score;
@@ -1882,13 +1994,13 @@ function gameOver(){
 }
 
 addEventListener("keydown",e=>{
-  if(!run||e.altKey||e.metaKey||e.ctrlKey)return;
+  if(!run||shipBlast||e.altKey||e.metaKey||e.ctrlKey)return;
   if(e.key==="ArrowLeft")hero.targetX=Math.max(55,hero.targetX-55);
   if(e.key==="ArrowRight")hero.targetX=Math.min(W-55,hero.targetX+55);
   if(e.key==="ArrowUp")jump();
   if(e.code==="Space"||e.key===" "){
     e.preventDefault();
-    if(!vehicleMode){jump();return}
+    if(!vehicleMode){if(!e.repeat)jump();return}
     if(!spaceHeld&&!e.repeat){spaceHeld=true;updateTrigger()}
   }
 });
@@ -1913,7 +2025,7 @@ bindPicker(".charBtn",choice=>{selectedCharacter=choice.character});
 bindPicker(".modeBtn",choice=>{launchMode=choice.mode});
 
 c.addEventListener("pointerdown",e=>{
-  if(!run||p.down)return;
+  if(!run||shipBlast||p.down)return;
   p.pointerId=e.pointerId;
   p.down=true;p.x=e.clientX;p.y=e.clientY;p.startY=e.clientY;p.jumpTriggered=false;
   c.setPointerCapture?.(e.pointerId);
@@ -2180,29 +2292,37 @@ function destroyHouse(){
   run=false;boostTime=0;santa=null;santaTimer=null;notice.hidden=true;
   setVehicleMode(false);
   document.body.classList.add("impact");
+  explosion=makeBlast(houseColours[design.colour]);
+}
+function makeBlast(colour){
   const reduced=window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  explosion={time:0,reduced,pieces:[]};
+  const burst={time:0,reduced,pieces:[]};
   for(let i=0;i<35;i++){
     const angle=Math.PI*(1.04+.92*Math.random()),speed=.42+1.27*Math.random();
-    explosion.pieces.push({vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,
+    burst.pieces.push({vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,
       spin:Math.random()*15-7.5,size:2+Math.random()*5,
-      colour:[houseColours[design.colour],"#fff5ba","#ffbf38","#fe5634","#8cfaff"][i%5]});
+      colour:[colour,"#fff5ba","#ffbf38","#fe5634","#8cfaff"][i%5]});
   }
   if(musicOn&&audioCtx){
     const now=audioCtx.currentTime;
     [196,147,98,63].forEach((n,i)=>tone(n,now+.074*i,.32,.07,"triangle"));
   }
+  return burst;
 }
 function drawExplosion(){
-  const b=houseBox(),t=explosion.time,unit=Math.min(b.w,H*.25);
+  const b=houseBox();
+  drawBurst(explosion,b.x+b.w*.5,b.y+b.h*.52,Math.min(b.w,H*.25),1.3);
+}
+function drawBurst(burst,cx,cy,unit,duration){
+  const t=burst.time;
   x.save();
-  x.translate(b.x+b.w*.5,b.y+b.h*.52);
-  const size=(explosion.reduced?.55:.21+.67*(1-Math.exp(-t*10)))*unit;
-  x.globalAlpha=Math.min(1,(1.3-t)*2.5);
-  if(!explosion.reduced){
+  x.translate(cx,cy);
+  const size=(burst.reduced?.55:.21+.67*(1-Math.exp(-t*10)))*unit;
+  x.globalAlpha=Math.min(1,(duration-t)*3);
+  if(!burst.reduced){
     x.strokeStyle="#ffd777";x.lineWidth=4*(1-Math.min(1,t))+.1;
     x.beginPath();x.arc(0,0,unit*(.23+Math.min(t,.8)*1.2),0,Math.PI*2);x.stroke();
-    for(const bit of explosion.pieces){
+    for(const bit of burst.pieces){
       x.save();x.translate(bit.vx*t*unit,(bit.vy*t+.87*t*t)*unit);
       x.rotate(bit.spin*t);x.fillStyle=bit.colour;
       x.fillRect(-bit.size,-bit.size*.55,2*bit.size,bit.size*1.1);x.restore();
