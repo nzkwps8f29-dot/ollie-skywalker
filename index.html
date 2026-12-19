@@ -160,6 +160,10 @@ body.inShip #vehicleBtn{bottom:calc(env(safe-area-inset-bottom) + 68px)}
   box-shadow:0 5px 22px #03051b80;z-index:1
 }
 #notice.gold,body.quad #vehicleHint{color:#ffe083}
+body.quad #vehicleHint{
+  background:rgba(14,12,32,.94);border:1px solid #ffc657aa;
+  padding:5px 12px;border-radius:16px;font-size:14px;font-variant-numeric:tabular-nums
+}
 body.quad #fireBtn svg{display:none}
 body.quad #fireBtn:before{content:"×4";font-size:1.18em}
 @media(max-width:420px){
@@ -361,7 +365,9 @@ let lasers=[],firePointer=null,spaceHeld=false,fireDelay=0;
 const fireInterval=.17;
 const pointsPerLevel=100;
 let level=1,noticeTime=0;
-let santa=null,santaTimer=0,quadShot=false;
+const boostDuration=8;
+const minEnemySpeed=92,maxEnemySpeed=142;
+let santa=null,santaTimer=null,boostTime=0;
 let enemies=[],stars=[],sparks=[]; let enemyCycle=0;
 let p={down:false,x:0,y:0,startY:0,jumpTriggered:false},hero={x:0,targetX:0,y:0,a:-1.0,ta:-1.0,jumpY:0,jumpV:0,grounded:true};
 
@@ -408,8 +414,13 @@ function announce(message,gold=false){
 
 function updateScore(){
   const nextLevel=1+Math.floor(score/pointsPerLevel);
-  if(nextLevel>level)announce("LEVEL "+nextLevel);
-  level=nextLevel;
+  if(nextLevel!==level){
+    level=nextLevel;
+    if(level>1)announce("LEVEL "+level);
+    // A new level has one chance, independent of any boost still counting down.
+    santa=null;
+    santaTimer=(2.5+Math.random()*2.5)*getDifficulty().interval;
+  }
   const progress=score%pointsPerLevel;
   levelEl.textContent=level;
   scoreEl.textContent=score;
@@ -435,7 +446,7 @@ function spawnEnemy(){
     y:-60,
     r,
     type,
-    vy:(92+Math.random()*50)*getDifficulty().speed,
+    vy:(minEnemySpeed+Math.random()*(maxEnemySpeed-minEnemySpeed))*getDifficulty().speed,
     vx:(Math.random()-.5)*18,
     spin:(type==='tiefighter'||type==='deathstar')?(Math.random()*.35-.175):0,
     a:0
@@ -455,18 +466,27 @@ function sword(){
 function shipScale(){return Math.min(1.15,Math.max(.78,W/390))}
 function enemyScale(e){return .72+Math.max(0,Math.min(1,e.y/H))*.48}
 
-// The bonus has its own clock. Faster enemy waves never add more Santas.
 function spawnSanta(){
-  if(santa||quadShot)return;
-  santa={x:65+Math.random()*(W-130),y:-50,r:34,vx:0,vy:H/5.8,phase:0};
+  if(santaTimer===null)return;
+  santaTimer=null; // A hit and a miss both use up the level's only drop.
+  const vy=Math.max(H/3.4,1.4*maxEnemySpeed*getDifficulty().speed);
+  santa={x:65+Math.random()*(W-130),y:-50,r:34,vx:0,vy,phase:0};
+}
+
+function showBoost(){
+  const active=boostTime>0;
+  document.body.classList.toggle("quad",active);
+  vehicleHint.hidden=!vehicleMode&&!active;
+  vehicleHint.textContent=active
+    ? (vehicleMode?"4 shots":"Enter ship for 4 shots")+" · "+Math.ceil(boostTime)+"s"
+    : "Drag to aim · Tap or hold FIRE";
 }
 
 function collectSanta(){
   const gift=santa;
   santa=null;
-  quadShot=true;
-  document.body.classList.add("quad");
-  vehicleHint.textContent="4 shots · Tap or hold FIRE";
+  boostTime=boostDuration;
+  showBoost();
   announce(vehicleMode?"4 SHOTS!":"4 SHOTS IN SHIP!",true);
   for(let i=0;i<24;i++){
     const angle=i*Math.PI/12,speed=85+Math.random()*125;
@@ -479,8 +499,16 @@ function collectSanta(){
 }
 
 function updateSanta(dt){
-  if(quadShot)return;
+  if(boostTime>0){
+    const seconds=Math.ceil(boostTime);
+    boostTime=Math.max(0,boostTime-dt);
+    // Keep the display in step with whole seconds despite fractional frame times.
+    const whole=Math.round(boostTime);
+    if(Math.abs(boostTime-whole)<1e-8)boostTime=whole;
+    if(Math.ceil(boostTime)!==seconds)showBoost();
+  }
   if(!santa){
+    if(santaTimer===null)return;
     santaTimer-=dt;
     if(santaTimer<=0)spawnSanta();
     return;
@@ -492,7 +520,6 @@ function updateSanta(dt){
   s.y+=s.vy*dt;
   if(s.y>H+54){
     santa=null;
-    santaTimer=30+Math.random()*15;
   }else if(!vehicleMode&&p.down&&segDist(...sword(),s.x,s.y)<s.r+12){
     collectSanta();
   }
@@ -507,7 +534,7 @@ function fireVolley(){
     const px=hero.x+u*Math.cos(angle)-v*Math.sin(angle);
     const py=hero.y-70+hero.jumpY+u*Math.sin(angle)+v*Math.cos(angle);
     lasers.push({x:px,y:py,lane:hero.x+side*14});
-    if(quadShot){
+    if(boostTime>0){
       const wing=side*63*scale;
       lasers.push({
         x:hero.x+wing*Math.cos(angle)-9*scale*Math.sin(angle),
@@ -660,9 +687,9 @@ function drawSanta(s){
     }
     x.fill();x.restore();
   }
-  pill(-33,36,66,19,9,gold);
+  pill(-43,36,86,19,9,gold);
   x.fillStyle=dark;x.font="900 11px -apple-system,BlinkMacSystemFont,Arial";
-  x.textAlign="center";x.textBaseline="middle";x.fillText("4 SHOTS",0,46);
+  x.textAlign="center";x.textBaseline="middle";x.fillText("4 SHOTS · "+boostDuration+"s",0,46);
   x.restore();
 }
 
@@ -901,14 +928,14 @@ function drawShip(){
   const hg=x.createLinearGradient(0,-70,0,62);hg.addColorStop(0,"#dfe8ff");hg.addColorStop(.28,"#5e78b8");hg.addColorStop(.66,"#253253");hg.addColorStop(1,"#10182c");x.fillStyle=hg;x.strokeStyle="#b7d7ff";x.lineWidth=2.5;x.beginPath();x.moveTo(0,-72);x.quadraticCurveTo(34,-43,42,-5);x.quadraticCurveTo(34,41,0,62);x.quadraticCurveTo(-34,41,-42,-5);x.quadraticCurveTo(-34,-43,0,-72);x.closePath();x.fill();x.stroke();
   const cg=x.createRadialGradient(-7,-34,3,0,-25,30);cg.addColorStop(0,"#dfffff");cg.addColorStop(.28,"#5fdcff");cg.addColorStop(1,"#102947");x.fillStyle=cg;x.strokeStyle="#7df9ff";x.lineWidth=2;x.beginPath();x.ellipse(0,-24,24,29,0,0,7);x.fill();x.stroke();
   x.shadowBlur=12;x.shadowColor="#7df9ff";x.fillStyle="#7df9ff";x.fillRect(-38,-4,7,23);x.fillRect(31,-4,7,23);x.shadowBlur=0;x.fillStyle="#fff";x.beginPath();x.arc(0,-59,4,0,7);x.fill();
-  if(quadShot){
+  if(boostTime>0){
     x.shadowBlur=12;x.shadowColor="#ffab22";x.fillStyle="#ffe68b";
     for(const offset of [-63,63])x.fillRect(offset-3.5,9,7,22);
   }
   if(fireDelay>fireInterval-.085){
     x.globalAlpha=(fireDelay-fireInterval+.085)/.085;
     x.shadowBlur=18;x.fillStyle="#fff";
-    if(quadShot)for(const offset of [-63,63]){
+    if(boostTime>0)for(const offset of [-63,63]){
       x.beginPath();x.ellipse(offset,7,7,13,0,0,Math.PI*2);x.fill();
     }
     x.shadowColor="#7df9ff";
@@ -984,7 +1011,8 @@ function setVehicleMode(on){
   document.body.classList.toggle("inShip",vehicleMode);
   vehicleBtn.hidden=!run;
   vehicleBtn.textContent=vehicleMode?"🛬 Exit Ship":"🚀 Enter Ship";
-  fireBtn.hidden=vehicleHint.hidden=!vehicleMode;
+  fireBtn.hidden=!vehicleMode;
+  showBoost();
   hero.jumpY=0;hero.jumpV=0;hero.grounded=true;
 }
 vehicleBtn.addEventListener("click",e=>{e.stopPropagation();if(!run)return;setVehicleMode(!vehicleMode)});
@@ -1015,10 +1043,8 @@ function start(){
   const names={skywalker:"Ollie Skywalker",wotsit:"Ollie the Giant Wotsit",dinosaur:"Ollie the Dinosaur",chris:"Chris Chui"};
   menu.querySelector("h1").textContent=names[selectedCharacter]||"Ollie Skywalker";
   score=0;lives=3;spawn=0;enemyCycle=0;enemies=[];sparks=[];
-  santa=null;santaTimer=10+Math.random()*15;quadShot=false;
-  document.body.classList.remove("quad");
-  vehicleHint.textContent="Drag to aim · Tap or hold FIRE";
-  level=1;updateScore();livesEl.textContent=3;
+  boostTime=0;
+  level=0;updateScore();livesEl.textContent=3;
   notice.hidden=true;noticeTime=0;
   worldLabel.textContent=worldSel.options[worldSel.selectedIndex].text;
   menu.classList.add("hide");run=true;setVehicleMode(false);
@@ -1026,8 +1052,8 @@ function start(){
 }
 
 function gameOver(){
+  boostTime=0;santaTimer=null;santa=null;
   run=false;setVehicleMode(false);menu.classList.remove("hide");
-  santa=null;
   notice.hidden=true;
   menu.querySelector("h1").textContent="Game Over";
   menu.querySelector("p").textContent="Level "+level+" · "+score+" points · Next level at "+level*pointsPerLevel;
