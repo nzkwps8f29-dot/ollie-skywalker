@@ -1,5 +1,5 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
@@ -10,11 +10,7 @@ canvas{display:block;width:100%;height:100%}
 #ui{position:fixed;inset:0;pointer-events:none}
 #top{display:flex;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 10px) 12px 0}
 .badge{background:rgba(4,8,20,.72);border:1px solid rgba(255,255,255,.15);border-radius:14px;padding:8px 11px;font-weight:800;backdrop-filter:blur(8px)}
-#menu{box-shadow:0 28px 70px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,255,255,.05);position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(88vw,380px);padding:22px;background:rgba(5,9,22,.9);border:1px solid rgba(255,255,255,.14);border-radius:22px;text-align:center;pointer-events:auto}
-h1{font-size:38px;line-height:.95;margin:0 0 10px}
-p{color:#c5cbe0;line-height:1.4}
 button,select{font:inherit;font-weight:800;border:0;border-radius:14px;padding:13px 14px}
-select{width:100%;margin:8px 0 10px;background:#151c35;color:#fff}
 button{width:100%;background:#7df9ff;color:#061019}
 #hint{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 12px);transform:translateX(-50%);font-size:12px;background:rgba(5,9,22,.62);padding:7px 10px;border-radius:999px}
 
@@ -71,41 +67,245 @@ button{width:100%;background:#7df9ff;color:#061019}
   100%{transform:translateY(-235vh)}
 }
 
-#characterPicker{
-  display:grid;
-  grid-template-columns:1fr;
-  gap:8px;
-  margin:10px 0 12px;
+/* Character selection and post-game results */
+body:not(.playing) #ui,body:not(.playing) #musicBtn{display:none}
+#menu{
+  --aqua:#72f8fe;--space:20px;--gap:12px;--inset:24px;--banner:158px;
+  --control:51px;--portrait:104px;--title:48px;--name:15px;
+  position:fixed;inset:0;z-index:10;display:flex;overflow:auto;touch-action:pan-y;
+  padding:max(9px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right))
+    max(9px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));
+  background:linear-gradient(#040b23a6,#100b31aa 70%,#04071ccb);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+  color:#f7fcff;-webkit-user-select:none;user-select:none;
+}
+#menu *{box-sizing:border-box}
+#menu :is(button,select){cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#menu :is(button,select):focus-visible,#introSkip:focus-visible{outline:3px solid #ffe282;outline-offset:3px}
+.panel{
+  width:min(100%,612px);margin:auto;border:1px solid #87b4ff69;border-radius:26px;
+  overflow:hidden;background:linear-gradient(155deg,#121e40,#090f26 78%);
+  box-shadow:0 28px 72px #0008,0 0 44px #426bff21;flex:none;
+}
+.banner{
+  position:relative;height:var(--banner);padding:0 var(--inset);overflow:hidden;
+  display:flex;flex-direction:column;justify-content:center;align-items:flex-start;
+  border-bottom:1px solid #85aeff3b;isolation:isolate;
+  background:radial-gradient(ellipse at 80% 100%,#6750c4 0%,transparent 54%),
+    radial-gradient(ellipse at 50% -30%,#183e88,transparent 74%),#0a1432;
+}
+.banner:before{
+  content:"";position:absolute;inset:0;z-index:-2;
+  background-image:radial-gradient(circle,#eafcff 0 .7px,transparent 1px),
+    radial-gradient(circle,#c5dcff 0 .5px,transparent .9px),
+    radial-gradient(circle,#c2ffff 0 1px,transparent 1.4px);
+  background-size:91px 61px,57px 49px,127px 107px;background-position:13px 7px,5px 18px,27px 6px;
+  opacity:.56;
+}
+.art{height:112%;max-width:69%;width:auto;position:absolute;right:0;bottom:-3%;z-index:-1;pointer-events:none}
+#menu h1{
+  margin:0;line-height:.94;font-size:var(--title);font-weight:1000;letter-spacing:-.045em;
+  text-transform:uppercase;transform:skew(-10deg);text-shadow:0 3px 0 #385297,0 6px 17px #020421a6;
+  padding-left:.1em;
+}
+.opening span{display:block;color:var(--aqua);text-shadow:0 3px 0 #206598,0 3px 22px #54effb36}
+#menu.finished .opening,#menu:not(.finished) .ending{display:none}
+.tip,.stats,.goal,.heading,.utility,.modeBtn,#play{display:flex;align-items:center}
+.tip,.goal{font-size:14px;font-weight:650;color:#d6e8ff;text-shadow:0 1px 6px #050718}
+.tip{gap:7px;margin-top:13px}
+.tip svg{width:15px;height:15px;color:#ffdd70}
+.stats{margin:9px 0;gap:13px;font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
+.stats strong{color:#ffdf77;font-size:1.18em;font-weight:900}
+#resultLevel{border-left:1px solid #b1cbff66;padding-left:13px}
+.goal{gap:10px}
+.track{width:110px;height:7px;background:#293d68;border-radius:8px;overflow:hidden}
+#resultFill{height:100%;background:linear-gradient(90deg,#3ba4ff,#79fff5);border-radius:inherit}
+.options{padding:12px var(--inset) calc(var(--inset) + 3px)}
+.heading{gap:6px;margin-bottom:10px}
+#menu h2{
+  margin:0;font-weight:800;font-size:12px;text-transform:uppercase;
+  letter-spacing:.12em;line-height:1.25;color:#b3c8ed;
+}
+.heading h2{margin-right:auto}
+.heading h2:before{
+  content:"";display:inline-block;width:4px;height:.92em;background:var(--aqua);
+  transform:skew(-18deg);box-shadow:6px 0 #41bafa;margin:0 14px 0 2px;vertical-align:-.05em
+}
+.utility{
+  justify-content:center;gap:6px;width:auto;min-width:36px;height:36px;
+  background:transparent;color:#c7dafa;font-size:14px;font-weight:650;padding:0 7px;border-radius:8px;
+}
+.utility svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+#menuMusic[aria-pressed="false"] .soundOn,#menuMusic[aria-pressed="true"] .soundOff{display:none}
+#menuMusic{background:#203056;padding:0}
+#characterPicker{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--gap)}
+.charBtn,.modeBtn,#world{
+  border:1px solid #42527a;background:#172341;color:inherit;border-radius:13px;
+  padding:0;transition:background-color .15s,border-color .15s,box-shadow .15s;
 }
 .charBtn{
-  width:100%;
-  display:flex;
-  align-items:center;
-  gap:10px;
-  text-align:left;
-  background:#151c35;
-  color:#fff;
-  border:2px solid transparent;
-  padding:11px 13px;
-  border-radius:14px;
-  font-weight:800;
+  --light:#3788f7;position:relative;display:flex;flex-direction:column;align-items:center;
+  overflow:hidden;justify-content:flex-start;font-weight:750;font-size:var(--name);line-height:1.14;
 }
-.charBtn .icon{
-  width:36px;
-  text-align:center;
-  font-size:26px;
+.charBtn[data-character=wotsit]{--light:#de6c28}
+.charBtn[data-character=dinosaur]{--light:#149973}
+.charBtn[data-character=chris]{--light:#8355ec}
+.portrait{
+  display:block;isolation:isolate;position:relative;width:100%;height:var(--portrait);overflow:hidden;
+  background:radial-gradient(ellipse at 50% 108%,var(--light) 5%,transparent 91%),#131b3a;
 }
-.charBtn.selected{
-  border-color:#7df9ff;
-  background:#203057;
-  box-shadow:0 0 18px rgba(125,249,255,.22);
+.portrait:before{
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:repeating-radial-gradient(circle at 50% 73%,transparent 0 40px,#e5ffff26 41px,transparent 42px 53px),
+    linear-gradient(120deg,transparent 25%,#fff1 25% 32%,transparent 32% 78%,#fff1 78% 80%,transparent 80%);
 }
-.charBtn small{
-  display:block;
-  color:#aeb7cf;
-  font-size:11px;
-  margin-top:2px;
-  font-weight:600;
+.portrait img,.portrait canvas{
+  pointer-events:none;position:absolute;left:50%;top:0;width:auto;transform:translateX(-50%);
+  transition:transform .2s;filter:drop-shadow(0 4px 6px #08062766);
+}
+#ollieFace{height:235%;left:57%;top:1%}
+#chrisFace{height:338%;left:68%;top:-2%}
+.portrait canvas{height:105%}
+.name{display:block;padding:9px 2px 11px}
+.name span{display:block}
+#menu button[aria-pressed=true]:is(.charBtn,.modeBtn){
+  color:#e9ffff;border-color:var(--aqua);box-shadow:inset 0 0 0 1px var(--aqua),0 0 14px #2deafa22;
+  background-color:#163c59;
+}
+.charBtn[aria-pressed=true]:after{
+  content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px var(--aqua);
+}
+.charBtn[aria-pressed=true]:before{
+  content:"";position:absolute;top:6px;right:6px;z-index:1;width:21px;height:21px;
+  background:var(--aqua) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m5 10 3.5 3.5 6.5-7' fill='none' stroke='%230a253f' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100%;
+  border-radius:50%;box-shadow:0 1px 8px #05204699;
+}
+.settings{display:grid;grid-template-columns:1.7fr 1fr;gap:var(--space);margin-block:var(--space)}
+.settings h2{margin-bottom:8px}
+.modes{display:grid;grid-template-columns:1fr 1.22fr;gap:8px}
+.modeBtn,#world{font-size:16px;font-weight:720;height:var(--control);border-radius:11px}
+.modeBtn{justify-content:center;gap:8px}
+.modeBtn svg{height:22px;width:22px;color:#aec2eb}
+.modeBtn[aria-pressed=true] svg{color:var(--aqua)}
+.worldChoice{position:relative}
+#world{
+  color:#fff;width:100%;padding:0 30px 0 45px;appearance:none;-webkit-appearance:none;
+}
+.worldChoice:after{
+  content:"";position:absolute;pointer-events:none;top:45%;right:17px;width:7px;height:7px;
+  border:solid #d5e6ff;border-width:0 2px 2px 0;transform:translateY(-50%) rotate(45deg);
+}
+.orb{
+  --planet:#ffab5b;position:absolute;pointer-events:none;left:14px;top:50%;transform:translateY(-50%) rotate(-22deg);
+  border-radius:50%;height:20px;width:20px;box-shadow:0 0 9px #87acff55;
+  background:radial-gradient(circle at 33% 22%,#fffc,transparent 36%),linear-gradient(170deg,var(--planet) 35%,#372359);
+}
+#menu[data-world=volcara] .orb{--planet:#ff4723}
+#menu[data-world=glacien] .orb{--planet:#6aefff}
+#menu[data-world=noctis] .orb{--planet:#9582ff}
+.orb:after{content:"";position:absolute;inset:33% -25%;border:1px solid #ffe8dc;border-top-color:transparent;border-radius:50%}
+#play{
+  justify-content:center;gap:10px;padding:0;height:56px;background:linear-gradient(165deg,#99fff4,#56e4ff);
+  box-shadow:inset 0 1px 0 #ddffff,0 4px 0 #209ab6,0 6px 20px #24e7ff20;
+  color:#072238;font-size:20px;letter-spacing:.06em;font-weight:950;transition:filter .15s,transform .1s;
+}
+#play svg{width:19px;height:19px}
+#play:active{transform:translateY(3px);box-shadow:0 1px 0 #209ab6}
+@media(hover:hover){
+  .utility:hover{background:#31456e;color:#fff}
+  .modeBtn:hover,.charBtn:hover,#world:hover{background-color:#26375d;border-color:#9ccbea}
+  .charBtn:hover .portrait>*{transform:translateX(-50%) scale(1.06)}
+  #play:hover{filter:brightness(1.1)}
+}
+@media(prefers-reduced-motion:reduce){#menu *{transition:none}}
+
+@media(max-width:600px),(max-height:610px){
+  #menu{--space:15px;--gap:9px;--inset:17px;--banner:130px;--title:39px;--portrait:84px;--control:46px;--name:14px}
+  .panel{border-radius:21px}
+  .modeBtn,#world{font-size:14px}
+  .modeBtn{gap:5px}
+  .modeBtn svg{width:19px;height:19px}
+  #world{padding:0 24px 0 37px}
+  .orb{left:11px;width:17px;height:17px}
+  .worldChoice:after{right:13px}
+  .art{height:110%}
+  .options{padding-top:7px}
+  .heading{margin-bottom:7px}
+  .name{padding:7px 2px 8px}
+  #play{height:49px;font-size:18px}
+}
+@media(max-width:500px){
+  #menu{--title:clamp(28px,8.1vw,39px);--banner:clamp(102px,30vw,130px);--inset:14px;--space:14px;--portrait:clamp(76px,22vw,104px)}
+  .heading h2:before{display:none}
+  #menu h2{font-size:11px;letter-spacing:.1em}
+  .tip,.goal{font-size:12px;gap:5px}
+  .tip{margin-top:10px}
+  .art{right:-6%;max-width:67%;height:auto;bottom:0}
+  .stats{font-size:16px;margin-block:7px}
+  .track{width:clamp(44px,15vw,72px);height:6px}
+  #characterPicker{grid-template-columns:1fr 1fr}
+  .name span{display:inline}
+  .settings{grid-template-columns:auto;gap:13px}
+  .modeBtn,#world{font-size:16px}
+  .modes{grid-template-columns:1fr 1fr}
+  .modeBtn{gap:8px}
+  #world{padding-left:44px}
+  .orb{width:20px;height:20px;left:14px}
+}
+@media(max-width:500px) and (max-height:720px),(max-width:365px){
+  #menu{--space:11px;--control:44px;--portrait:74px;--inset:12px;--name:13px;--gap:7px}
+  .charBtn{flex-direction:row;text-align:left}
+  .portrait{width:44%;flex-shrink:0}
+  .name{padding:4px 5px;overflow-wrap:normal}
+  .name span{display:block}
+  .charBtn[aria-pressed=true]:before{inset:auto auto 4px 4px;width:17px;height:17px}
+  #ollieFace{height:209%}
+  #chrisFace{height:304%}
+  .portrait canvas{height:92%;top:9%}
+  .settings{gap:11px}
+  .settings h2{margin-bottom:5px}
+  .heading{gap:2px;margin-bottom:6px}
+  #play{height:45px}
+}
+@media(max-width:365px){
+  #menu{--name:12px;--title:8vw}
+  .heading h2{letter-spacing:.04em}
+  #menu h2{font-size:10px}
+  .modeBtn{font-size:14px}
+  .utility{font-size:12px;gap:4px}
+  .art{right:-7%}
+  .tip,.goal{font-size:11px}
+  .name{padding-inline:4px}
+}
+@media(min-width:501px) and (max-height:500px){
+  #menu{--inset:15px;--space:12px;--banner:102px;--title:34px;--portrait:68px;--name:13px;--control:42px}
+  #menu h2{font-size:11px}
+  .tip,.goal{font-size:12px}
+  .tip{margin-top:8px}
+  .stats{margin:5px 0;font-size:17px}
+  .track{width:92px;height:6px}
+  .options{padding-top:4px}
+  .utility{height:31px;min-width:32px;font-size:13px}
+  .heading{margin-bottom:5px}
+  .name{padding-block:5px 6px}
+  .settings h2{margin-bottom:5px}
+  #play{height:43px}
+}
+@media(min-width:501px) and (max-height:409px){
+  #menu{--banner:88px;--inset:12px;--space:10px;--gap:8px;--portrait:58px;--title:30px;--control:40px}
+  .settings h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .stats{font-size:15px;margin-block:4px}
+  .heading{margin-bottom:4px}
+  .options{padding-top:2px}
+  #play{height:40px}
+}
+@media(max-height:355px){
+  #menu{--banner:76px;--title:26px;--space:7px;--portrait:47px;--name:12px;--control:36px;--inset:10px;padding-block:4px}
+  .heading{margin-bottom:2px}
+  .name{padding-block:3px}
+  .stats{font-size:14px;margin-block:2px}
+  .utility{height:27px}
+  #play{height:36px}
 }
 
 #vehicleBtn{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom) + 48px);z-index:31;width:auto;padding:9px 12px;border-radius:999px;background:linear-gradient(180deg,rgba(28,44,86,.96),rgba(8,14,32,.96));color:#fff;border:1px solid rgba(125,249,255,.6);box-shadow:0 6px 24px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.12);font-size:12px;pointer-events:auto}
@@ -120,7 +320,6 @@ canvas{filter:saturate(1.08) contrast(1.04)}
   font-size:12px;pointer-events:auto;
 }
 .hide,[hidden]{display:none!important}
-#menu{box-sizing:border-box;max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 20px);overflow:auto;touch-action:pan-y}
 #vehicleBtn,#musicBtn,#fireBtn{touch-action:none;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 body.inShip #hint{display:none}
 body.inShip #musicBtn,body.inShip #vehicleBtn{
@@ -171,20 +370,13 @@ body.quad #fireBtn:before{content:"×4";font-size:1.18em}
   #top .badge{font-size:13px;padding:8px}
 }
 @media(max-height:600px){
-  #menu{padding:14px 16px}
-  #menu h1{font-size:26px}
-  #menu p{margin:6px 0;font-size:14px}
-  #characterPicker{grid-template-columns:1fr 1fr;gap:6px}
-  .charBtn{font-size:14px;padding:8px;gap:4px}
-  .charBtn small{display:none}
-  #world,#play{padding:9px}
   #vehicleHint{top:calc(env(safe-area-inset-top) + 46px);font-size:12px}
 }
 </style>
 </head>
 <body>
 
-<div id="intro">
+<div id="intro" class="hide">
   <div id="introStars"></div>
   <div id="introTitle">OLLIE SKYWALKER</div>
   <button id="introSkip">Skip</button>
@@ -230,35 +422,141 @@ body.quad #fireBtn:before{content:"×4";font-size:1.18em}
 </button>
 <div id="vehicleHint" hidden>Drag to aim · Tap or hold FIRE</div>
 
-<div id="menu" class="hide">
-  <h1>Ollie Skywalker</h1>
-  <p>Pick a player and a world. Every 100 points brings a harder level.</p>
-  <div id="characterPicker">
-    <button class="charBtn selected" type="button" data-character="skywalker">
-      <span class="icon">⚔️</span>
-      <span>Ollie Skywalker<small>Ollie as he is now</small></span>
-    </button>
-    <button class="charBtn" type="button" data-character="wotsit">
-      <span class="icon">🟠</span>
-      <span>Ollie the Giant Wotsit<small>Huge orange Wotsit with a glowing sword</small></span>
-    </button>
-    <button class="charBtn" type="button" data-character="dinosaur">
-      <span class="icon">🦖</span>
-      <span>Ollie the Dinosaur<small>Green dinosaur with a glowing sword</small></span>
-    </button>
-    <button class="charBtn" type="button" data-character="chris">
-      <span class="icon">🧔</span>
-      <span>Chris Chui<small>Galactic warrior with a glowing sword</small></span>
-    </button>
+<main id="menu" aria-labelledby="menuTitle">
+  <div class="panel">
+    <header class="banner">
+      <svg class="art" aria-hidden="true" viewBox="0 0 360 180">
+        <defs>
+          <radialGradient id="planetLight" cx=".83" cy="1" r=".99">
+            <stop stop-color="#101438"/><stop offset=".62" stop-color="#283679"/>
+            <stop offset=".87" stop-color="#5759cb"/><stop offset=".97" stop-color="#77bcff"/><stop offset="1" stop-color="#deffff"/>
+          </radialGradient>
+          <linearGradient id="hull" x1="0" y1="0" x2="0" y2="1">
+            <stop stop-color="#fff"/><stop offset=".4" stop-color="#d6edff"/><stop offset=".58" stop-color="#769ce1"/><stop offset="1" stop-color="#1c2967"/>
+          </linearGradient>
+          <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+            <stop stop-color="#fff"/><stop offset=".25" stop-color="#66fbff"/><stop offset=".86" stop-color="#126eef"/><stop offset="1" stop-color="#112250"/>
+          </linearGradient>
+          <linearGradient id="jet">
+            <stop stop-color="#6350fa" stop-opacity="0"/><stop offset=".53" stop-color="#208dff" stop-opacity=".6"/>
+            <stop offset=".85" stop-color="#42f6ff"/><stop offset="1" stop-color="#fff"/>
+          </linearGradient>
+          <path id="sparkle" d="M0 -6 1 -1 6 0 1 1 0 6 -1 1 -6 0 -1 -1Z"/>
+          <g id="engine">
+            <path d="M0 -10 -157 0 0 10Z" fill="url(#jet)"/>
+            <path d="M0 -5 -105 0 0 5Z" fill="url(#jet)"/>
+            <path d="M-2 -9H22L35 0 22 8H-2Z" fill="#152957" stroke="#7492e0"/>
+            <path d="M1 -7V6" stroke="#79faff" stroke-width="4"/>
+            <path d="M7 -6H22M7 -2H22" stroke="#4284bb" stroke-width="2"/>
+          </g>
+        </defs>
+        <g fill="#c7f8ff">
+          <use href="#sparkle" x="104" y="46"/><use href="#sparkle" x="290" y="125"/>
+          <use href="#sparkle" x="341" y="54"/><use href="#sparkle" x="178" y="25"/>
+          <circle cx="124" cy="86" r="1.5"/><circle cx="227" cy="19" r="1"/><circle cx="326" cy="77" r="1.5"/>
+          <circle cx="280" cy="33" r="1.5"/><circle cx="172" cy="155" r="1"/><circle cx="148" cy="57" r="1.2"/>
+        </g>
+        <g transform="translate(286 189) rotate(-19)">
+          <ellipse rx="193" ry="22" stroke="#9eacff" stroke-opacity=".44" stroke-width="6" fill="none"/>
+          <ellipse rx="208" ry="26" stroke="#adeeff" stroke-opacity=".43" fill="none"/>
+          <circle r="114" fill="url(#planetLight)" style="filter:drop-shadow(0 0 13px #657eff)"/>
+          <path d="M-193 0a193 22 0 0 0 386 0" fill="none" stroke="#c6caff" stroke-opacity=".75" stroke-width="5"/>
+          <path d="M-208 0a208 26 0 0 0 416 0" fill="none" stroke="#eeeaff" stroke-opacity=".6"/>
+        </g>
+        <g transform="translate(211 82) rotate(-23)">
+          <path d="M-95 -22h43M-25 -50h101M48 37h80M-125 53h62" stroke="url(#jet)" stroke-width="1.2" opacity=".8"/>
+          <path d="M-31 -6 -66 -47 -33 -44 30 2Z" fill="url(#hull)" stroke="#d6f3ff"/>
+          <path d="M-45 -44 -13 -14 -28 -13 -60 -46Z" fill="#3770ea"/>
+          <use href="#engine" x="-61" y="-9"/>
+          <use href="#engine" x="-55" y="15"/>
+          <path d="M-48 -15Q-26 -18 -14 -15L18 -19Q47 -16 104 1L21 16 -42 18 -34 6Z" fill="url(#hull)" stroke="#beeaff" stroke-width="1.5"/>
+          <path d="M-47 -14 -68 -36 -48 -34 -4 -11Z" fill="#3568db" stroke="#9decff"/>
+          <path d="M-40 4 10 4 104 1 36 15 -43 18Z" fill="#182c62"/>
+          <path d="M-20 -3Q-12 -27 13 -23 31 -21 52 -7L15 -3Z" fill="#132249" stroke="#e5fcff" stroke-width="2"/>
+          <path d="M-12 -8Q3 -33 43 -9L11 -7Z" fill="url(#glass)"/>
+          <path d="M-43 -5 -24 -4 -15 5 -45 5Z" fill="#2d57ba"/>
+          <path d="M40 5 -23 8 -78 53 -25 46Z" fill="url(#hull)" stroke="#d7ecff" stroke-width="1.4"/>
+          <path d="M1 9 -53 50 -68 51 -15 9Z" fill="#1b51c5"/>
+          <path d="M-73 52 -25 46 34 10 -26 40Z" fill="#1b2b60"/>
+          <path d="M-81 50 -46 43 -30 45 -80 55Z" fill="#99edff"/>
+          <path d="M60 1 102 1 56 6Z" fill="#47f7ff"/>
+          <path d="M-36 10h10M-40 14h10" stroke="#35f9ff" stroke-width="2"/>
+        </g>
+      </svg>
+      <h1 id="menuTitle"><span class="opening">Ollie <span>Skywalker</span></span><span class="ending">Game Over</span></h1>
+      <div class="opening tip">
+        <svg aria-hidden="true" viewBox="0 0 18 18" fill="currentColor"><path d="M9 0 12 6 18 7 13.5 11.5 14.6 18 9 14.7 3.4 18 4.5 11.5 0 7 6 6Z"/></svg>
+        Level up every 100 points
+      </div>
+      <div class="ending results" aria-live="polite">
+        <div class="stats"><strong><span id="resultScore"></span> pts</strong><span id="resultLevel"></span></div>
+        <div class="goal"><div class="track"><div id="resultFill"></div></div><span id="nextGoal"></span></div>
+      </div>
+    </header>
+    <div class="options">
+      <div class="heading">
+        <h2 id="chooseHero">Choose your hero</h2>
+        <button id="storyBtn" class="utility" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20"/></svg>Story
+        </button>
+        <button id="menuMusic" class="utility" type="button" aria-pressed="true" aria-label="Music">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9H7L13 4V20L7 15H3Z" fill="currentColor"/>
+            <path class="soundOn" d="M16.5 8Q20 12 16.5 16M19 5Q25 12 19 19"/><path class="soundOff" d="M16 9L22 15M16 15L22 9"/>
+          </svg>
+        </button>
+      </div>
+      <div id="characterPicker" role="group" aria-labelledby="chooseHero">
+        <button class="charBtn" type="button" data-character="skywalker" aria-pressed="true">
+          <span class="portrait"><img id="ollieFace" alt="" draggable="false"></span>
+          <span class="name">Ollie <span>Skywalker</span></span>
+        </button>
+        <button class="charBtn" type="button" data-character="wotsit" aria-pressed="false">
+          <span class="portrait"><canvas id="wotsitFace" width="320" height="240" aria-hidden="true"></canvas></span>
+          <span class="name">Ollie the <span>Giant Wotsit</span></span>
+        </button>
+        <button class="charBtn" type="button" data-character="dinosaur" aria-pressed="false">
+          <span class="portrait"><canvas id="dinoFace" width="320" height="240" aria-hidden="true"></canvas></span>
+          <span class="name">Ollie the <span>Dinosaur</span></span>
+        </button>
+        <button class="charBtn" type="button" data-character="chris" aria-pressed="false">
+          <span class="portrait"><img id="chrisFace" alt="" draggable="false"></span>
+          <span class="name">Chris <span>Chui</span></span>
+        </button>
+      </div>
+      <div class="settings">
+        <div>
+          <h2 id="chooseMode">Start mode</h2>
+          <div class="modes" role="group" aria-labelledby="chooseMode">
+            <button class="modeBtn" type="button" data-mode="foot" aria-pressed="true">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m21 2-1 5-10 10-3-3L17 4zm-17 10 8 8-2 2-3-3-3 3-2-2 3-3-3-3Z"/></svg>
+              On foot
+            </button>
+            <button class="modeBtn" type="button" data-mode="ship" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path fill-rule="evenodd" d="M12 1Q8 4 7 11l-5 5v5l7-3h6l7 3v-5l-5-5Q16 4 12 1m0 6a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5M10 20l2 4 2-4Z"/></svg>
+              Spaceship
+            </button>
+          </div>
+        </div>
+        <div>
+          <h2><label for="world">World</label></h2>
+          <div class="worldChoice">
+            <span class="orb" aria-hidden="true"></span>
+            <select id="world">
+              <option value="aurelia">Aurelia</option>
+              <option value="volcara">Volcara</option>
+              <option value="glacien">Glacien</option>
+              <option value="noctis">Noctis</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <button id="play" type="button">
+        <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path d="M3 2Q3 0 5 1L18 9Q20 10 18 11L5 19Q3 20 3 18Z"/></svg>
+        <span id="playLabel">PLAY</span>
+      </button>
+    </div>
   </div>
-  <select id="world">
-    <option value="aurelia">Aurelia</option>
-    <option value="volcara">Volcara</option>
-    <option value="glacien">Glacien</option>
-    <option value="noctis">Noctis</option>
-  </select>
-  <button id="play">PLAY</button>
-</div>
+</main>
 
 <script>
 
@@ -322,12 +620,16 @@ function stopMusic(){
   musicStarted=false;
 }
 
-musicBtn.addEventListener("click",e=>{
+const menuMusic=document.getElementById("menuMusic");
+function toggleMusic(e){
   e.stopPropagation();
   musicOn=!musicOn;
   musicBtn.textContent=musicOn?"♫ Music: On":"♫ Music: Off";
+  menuMusic.setAttribute("aria-pressed",musicOn);
   if(musicOn) startMusic(); else stopMusic();
-});
+}
+musicBtn.addEventListener("click",toggleMusic);
+menuMusic.addEventListener("click",toggleMusic);
 
 document.addEventListener("pointerdown",()=>{
   if(musicOn)startMusic();
@@ -344,17 +646,24 @@ const scoreEl=document.getElementById("score"),livesEl=document.getElementById("
 const levelEl=document.getElementById("level"),levelBar=document.getElementById("levelBar");
 const levelFill=document.getElementById("levelFill"),notice=document.getElementById("notice");
 const menu=document.getElementById("menu"),worldSel=document.getElementById("world"),worldLabel=document.getElementById("worldLabel");
-let selectedCharacter="skywalker";
+let selectedCharacter="skywalker",launchMode="foot";
+const playLabel=document.getElementById("playLabel");
 
 const intro=document.getElementById("intro");
 const introSkip=document.getElementById("introSkip");
 const crawl=document.getElementById("crawl");
-let introDone=false;
+const storyBtn=document.getElementById("storyBtn");
+storyBtn.addEventListener("click",()=>{
+  startMusic();
+  menu.classList.add("hide");
+  intro.classList.remove("hide");
+  introSkip.focus();
+});
 function finishIntro(){
-  if(introDone)return;
-  introDone=true;
+  if(intro.classList.contains("hide"))return;
   intro.classList.add("hide");
   menu.classList.remove("hide");
+  storyBtn.focus();
 }
 introSkip.addEventListener("click",()=>{startMusic();finishIntro();});
 crawl.addEventListener("animationend",finishIntro);
@@ -384,7 +693,8 @@ function resize(){
   hero.x=W*.5;hero.targetX=hero.x;hero.y=H*.88;
   stars=Array.from({length:95},()=>[Math.random()*W,Math.random()*H*.72,Math.random()*2+.35,Math.random()*.9+.2,Math.random()*3]);
 }
-addEventListener("resize",resize);resize();
+addEventListener("resize",()=>{resize();if(!run)bg()});
+resize();
 
 function bg(){
   const wld=worlds[worldSel.value];
@@ -803,7 +1113,7 @@ function drawSkywalker(){
   if(heroImg.complete)x.drawImage(heroImg,hero.x-w/2,H-h-8+hero.jumpY,w,h);
 }
 
-function drawWotsit(){
+function drawWotsit(x,hero){
   const j=hero.jumpY, cx=hero.x, cy=hero.y-78+j;
   x.save();
   x.translate(cx,cy);
@@ -853,7 +1163,7 @@ function drawWotsit(){
   x.restore();
 }
 
-function drawDinosaur(){
+function drawDinosaur(x,hero){
   const j=hero.jumpY, cx=hero.x, cy=hero.y-82+j;
   x.save();
   x.translate(cx,cy);
@@ -910,6 +1220,17 @@ function drawDinosaur(){
 }
 
 
+// The picker uses the same artwork as the playable characters.
+document.getElementById("ollieFace").src=heroImg.src;
+document.getElementById("chrisFace").src=chrisImg.src;
+function drawPortrait(canvasId,paint,centre){
+  const ctx=document.getElementById(canvasId).getContext("2d");
+  ctx.setTransform(1.65,0,0,1.65,0,0);
+  paint(ctx,{x:centre,y:188,jumpY:0});
+}
+drawPortrait("wotsitFace",drawWotsit,98);
+drawPortrait("dinoFace",drawDinosaur,89);
+
 function drawChris(){
   const h=Math.min(330,H*.42);
   const w=h*(520/700);
@@ -956,8 +1277,8 @@ function drawCharacterInCockpit(){
 function drawHero(){
   if(vehicleMode){drawShip();drawCharacterInCockpit();return;}
   const type=selectedCharacter;
-  if(type==="wotsit") drawWotsit();
-  else if(type==="dinosaur") drawDinosaur();
+  if(type==="wotsit") drawWotsit(x,hero);
+  else if(type==="dinosaur") drawDinosaur(x,hero);
   else if(type==="chris") drawChris();
   else drawSkywalker();
 
@@ -977,7 +1298,9 @@ function drawHero(){
 }
 
 function draw(){
-  bg();enemies.forEach(drawEnemy);
+  bg();
+  if(!run)return;
+  enemies.forEach(drawEnemy);
   if(santa)drawSanta(santa);
   drawLasers();
   sparks.forEach(s=>{
@@ -1040,24 +1363,35 @@ addEventListener("blur",releaseControls);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)releaseControls()});
 
 function start(){
-  const names={skywalker:"Ollie Skywalker",wotsit:"Ollie the Giant Wotsit",dinosaur:"Ollie the Dinosaur",chris:"Chris Chui"};
-  menu.querySelector("h1").textContent=names[selectedCharacter]||"Ollie Skywalker";
+  if(run)return;
+  hero.x=hero.targetX=W*.5;
+  hero.a=hero.ta=-1;
   score=0;lives=3;spawn=0;enemyCycle=0;enemies=[];sparks=[];
   boostTime=0;
   level=0;updateScore();livesEl.textContent=3;
   notice.hidden=true;noticeTime=0;
   worldLabel.textContent=worldSel.options[worldSel.selectedIndex].text;
-  menu.classList.add("hide");run=true;setVehicleMode(false);
+  menu.classList.add("hide");
+  menu.classList.remove("finished");
+  document.body.classList.add("playing");
+  run=true;setVehicleMode(launchMode==="ship");
   last=performance.now();requestAnimationFrame(loop);
 }
 
 function gameOver(){
   boostTime=0;santaTimer=null;santa=null;
-  run=false;setVehicleMode(false);menu.classList.remove("hide");
+  run=false;setVehicleMode(false);
+  document.body.classList.remove("playing");
   notice.hidden=true;
-  menu.querySelector("h1").textContent="Game Over";
-  menu.querySelector("p").textContent="Level "+level+" · "+score+" points · Next level at "+level*pointsPerLevel;
-  document.getElementById("play").textContent="PLAY AGAIN";
+  const goal=level*pointsPerLevel;
+  document.getElementById("resultLevel").textContent="Level "+level;
+  document.getElementById("resultScore").textContent=score;
+  document.getElementById("nextGoal").textContent=(goal-score)+" pts to Level "+(level+1);
+  document.getElementById("resultFill").style.width=(score%pointsPerLevel/pointsPerLevel*100)+"%";
+  playLabel.textContent="PLAY AGAIN";
+  menu.classList.add("finished");
+  menu.classList.remove("hide");
+  menu.scrollTop=0;
 }
 
 document.getElementById("play").onclick=()=>{startMusic();start();};
@@ -1077,16 +1411,21 @@ addEventListener("keyup",e=>{
   spaceHeld=false;
   fireBtn.classList.toggle("firing",firePointer!==null);
 });
-worldSel.onchange=()=>{worldLabel.textContent=worldSel.options[worldSel.selectedIndex].text;draw()};
-document.querySelectorAll(".charBtn").forEach(btn=>{
-  btn.addEventListener("click",()=>{
-    selectedCharacter=btn.dataset.character;
-    document.querySelectorAll(".charBtn").forEach(b=>b.classList.toggle("selected",b===btn));
-    const names={skywalker:"Ollie Skywalker",wotsit:"Ollie the Giant Wotsit",dinosaur:"Ollie the Dinosaur",chris:"Chris Chui"};
-    menu.querySelector("h1").textContent=names[selectedCharacter];
-    draw();
-  });
-});
+worldSel.onchange=()=>{
+  worldLabel.textContent=worldSel.options[worldSel.selectedIndex].text;
+  menu.dataset.world=worldSel.value;
+  draw();
+};
+
+function bindPicker(selector,onPick){
+  const buttons=document.querySelectorAll(selector);
+  buttons.forEach(button=>button.addEventListener("click",()=>{
+    buttons.forEach(other=>other.setAttribute("aria-pressed",other===button));
+    onPick(button.dataset);
+  }));
+}
+bindPicker(".charBtn",choice=>{selectedCharacter=choice.character});
+bindPicker(".modeBtn",choice=>{launchMode=choice.mode});
 
 c.addEventListener("pointerdown",e=>{
   if(!run||p.down)return;
